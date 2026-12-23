@@ -859,6 +859,13 @@ li.it.edit{display:block}
     document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)});
   }
   window.addEventListener('hashchange',showView);
+  /* Nach längerer Pause startet die App wieder bei der Einkaufsliste */
+  var hiddenAt=0;
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){hiddenAt=Date.now();return}
+    if(hiddenAt&&Date.now()-hiddenAt>5*60*1000&&(location.hash||'').indexOf('#rezept=')!==0&&location.hash!=='#einkauf')location.hash='#einkauf';
+    hiddenAt=0;
+  });
 
   /* ---------- Ereignisse ---------- */
   $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value);i.value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
