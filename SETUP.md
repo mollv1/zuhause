@@ -64,6 +64,14 @@ Die App hat dann ein eigenes Icon, startet im Vollbild und zeigt auch ohne Inter
 
 ---
 
+## Optional: Anmeldung mit Google
+
+1. In Firebase: **Sicherheit → Authentication → Anmeldemethode → Neuen Anbieter hinzufügen → Google**. Aktivieren, eine Support-E-Mail wählen und speichern.
+2. Unter **Authentication → Einstellungen → Autorisierte Domains** deine Adresse `DEIN-NAME.github.io` hinzufügen, falls sie noch nicht dasteht.
+3. In der App erscheint oben der Knopf „Mit Google anmelden“. E-Mail und Passwort funktionieren weiterhin.
+
+Hinweis: In einer auf dem Startbildschirm installierten App klappt die Google-Anmeldung vor allem auf dem iPhone nicht immer. Dann melde dich mit E-Mail und Passwort an.
+
 ## Rezept-Assistent einrichten (optional)
 
 1. Gehe auf console.anthropic.com und melde dich an. Das ist ein eigenes Konto, getrennt von deinem Chat-Konto bei Claude.

@@ -266,6 +266,8 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
 <div id="auth" hidden>
   <div class="card auth-card">
     <h2 style="margin:0 0 8px;color:var(--ink);font-size:20px">Willkommen bei Zuhause</h2>
+    <button class="rs" id="au-google" style="text-align:center;font-weight:600">Mit Google anmelden</button>
+    <p class="hint" style="text-align:center;margin:6px 0">oder mit E-Mail</p>
     <div class="seg" id="au-seg"><button data-m="in" class="on">Anmelden</button><button data-m="up">Konto erstellen</button></div>
     <input type="text" id="au-name" placeholder="Dein Name (sieht der Haushalt)" autocomplete="name" hidden>
     <input type="text" id="au-mail" placeholder="E-Mail" autocomplete="email" inputmode="email" autocapitalize="off">
@@ -1027,6 +1029,14 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
       $('#au-go').disabled=false;
     }
     $('#au-go').addEventListener('click',go);
+    $('#au-google').addEventListener('click',async function(){
+      var msg=$('#au-msg');msg.textContent='Einen Moment …';
+      try{await Z().signInGoogle();msg.textContent=''}
+      catch(e){
+        var c=(e&&e.code)||'';
+        msg.textContent=/popup-closed|cancelled-popup/.test(c)?'':/operation-not-allowed/.test(c)?'Google ist in Firebase noch nicht als Anmeldemethode aktiviert (siehe SETUP.md).':authMsg(e);
+      }
+    });
     $('#au-pw').addEventListener('keydown',function(e){if(e.key==='Enter')go()});
     $('#au-reset').addEventListener('click',async function(){
       var mail=$('#au-mail').value.trim(),msg=$('#au-msg');
