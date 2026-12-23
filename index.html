@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zuhause</title>
+<meta name="theme-color" content="#2f7d5b">
+<meta name="description" content="Gemeinsame Einkaufsliste, To-dos und Rezepte für den Haushalt.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zuhause">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="firebase-config.js"></script>
+<script src="sync.js"></script>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1f2a24;--mut:#6b756e;--line:#e3dfd6;--acc:#2f7d5b;--acc2:#e7f3ec;--warn:#c4562b;--warn2:#fbece5;--r:14px}
+@media (prefers-color-scheme:dark){:root{--bg:#141815;--card:#1d231f;--ink:#e9eee9;--mut:#93a097;--line:#2c352f;--acc:#5fc496;--acc2:#1f3328;--warn:#ef8a62;--warn2:#3a241b}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 0 calc(76px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 16px 8px}
+h1{font-size:22px;margin:0}
+#sync{font-size:12px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 10px;white-space:nowrap}
+#sync.ok{color:var(--acc)}
+main{max-width:640px;margin:0 auto;padding:0 12px}
+section{display:none}
+section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{min-width:0}
+input[type=text],input[type=date],select,input[type=time]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:100%}
+input[type=text]{flex:1;width:100%}
+button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){button.pri{color:#0d1a13}}
+button.ghost{background:none;border:none;color:var(--mut);padding:6px 8px}
+button.danger{color:var(--warn);border-color:var(--warn)}
+.hint{color:var(--mut);font-size:13px;margin:6px 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{background:var(--acc2);border:none;color:var(--ink);border-radius:99px;padding:6px 12px;font-size:14px}
+ul{list-style:none;margin:0;padding:0}
+li.it{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+li.it:last-child{border-bottom:none}
+.chk{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--mut);background:none;padding:0;display:grid;place-items:center;color:transparent;font-size:16px;line-height:1}
+.chk[aria-checked=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.tx small{display:block;color:var(--mut);font-size:12.5px}
+.tx small .late{color:var(--warn);font-weight:600}
+.done .tx{text-decoration:line-through;color:var(--mut)}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin:10px 0}
+.seg button{flex:1;border:none;background:none;border-radius:9px;padding:8px}
+.seg button.on{background:var(--acc);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){.seg button.on{color:#0d1a13}}
+.opts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.opts label{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
+h2{font-size:15px;margin:16px 4px 4px;color:var(--mut);font-weight:600}
+h3{font-size:14px;margin:0 0 8px;color:var(--mut);font-weight:600}
+.pills{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none;align-items:center}
+.pills::-webkit-scrollbar{display:none}
+.pill{flex:none;border-radius:99px;padding:7px 14px;font-size:14px;background:var(--card)}
+.pill.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){.pill.on{color:#0d1a13}}
+.pill.add{border-style:dashed;color:var(--mut)}
+#rem{background:var(--warn2);border:1px solid var(--warn);border-radius:var(--r);padding:10px 12px;margin:6px 0;display:none;font-size:14px}
+#rem.on{display:block}
+#rem b{color:var(--warn)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav a{flex:1;text-align:center;text-decoration:none;color:var(--mut);padding:6px 4px;font-size:12px;border-radius:10px;position:relative}
+nav a b{display:block;font-size:20px;font-weight:400}
+nav a.on{color:var(--acc);font-weight:600}
+nav a i{position:absolute;top:2px;left:calc(50% + 8px);background:var(--warn);color:#fff;font-style:normal;font-size:11px;font-weight:700;border-radius:99px;min-width:18px;padding:0 5px;line-height:18px}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+.empty{color:var(--mut);text-align:center;padding:18px 6px;font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--bg);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font-size:26px;line-height:1.1}
+.tile span{font-size:12.5px;color:var(--mut)}
+.brow{display:grid;grid-template-columns:minmax(70px,34%) 1fr 32px;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:10px;background:var(--bg);border-radius:0 5px 5px 0;display:block}
+.bt i{display:block;height:100%;background:var(--acc);border-radius:0 5px 5px 0;min-width:3px}
+.brow b{text-align:right;font-variant-numeric:tabular-nums}
+.cols{display:flex;align-items:flex-end;gap:6px;height:130px;padding-top:6px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.col i{display:block;width:100%;max-width:34px;background:var(--acc);border-radius:5px 5px 0 0;min-height:2px}
+.col em{font-style:normal;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.col small{font-size:10.5px;color:var(--mut);margin-top:4px;white-space:nowrap}
+.frow .brow{cursor:pointer;margin-bottom:0}
+.frow{padding:4px 0;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:none}
+.fi{display:block;color:var(--mut);font-size:12px;margin:0 0 2px}
+.fd{font-size:12.5px;color:var(--mut);background:var(--bg);border-radius:8px;padding:6px 8px;margin:4px 0}
+header .hr{display:flex;align-items:center;gap:10px}
+#gear{text-decoration:none;font-size:22px;line-height:1;padding:4px;border-radius:10px}
+#gear.on{background:var(--acc2)}
+textarea{font:12px/1.3 ui-monospace,Menlo,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;width:100%;margin:8px 0}
+.set-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:none}
+.set-row input{margin-top:4px}
+.set-row small{display:block;color:var(--mut);font-size:12.5px}
+.rs{display:block;width:100%;text-align:left;margin:6px 0}
+li.cathdr{padding:12px 4px 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);border-bottom:none}
+li.cathdr:first-child{padding-top:2px}
+#s-catbox{max-height:46vh;overflow-y:auto;margin-top:6px;border-top:1px solid var(--line)}
+#s-catbox h3{margin:12px 0 0}
+#s-catbox .chip.has{opacity:.45}
+.msg{margin:10px 0;display:flex;flex-direction:column;gap:8px}
+.msg.user{align-items:flex-end}
+.bub{max-width:88%;padding:9px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user .bub{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.msg.user .bub{color:#0d1a13}}
+.rcp{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;width:100%}
+.rcp>b{display:block}
+.rcp .hint{margin:2px 0 6px}
+.rcp button:disabled{opacity:.5}
+ol.steps{padding-left:20px;margin:8px 0;font-size:14px}
+ol.steps li{margin:4px 0}
+input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:100%;flex:1;width:100%}
+#auth{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#auth[hidden]{display:none}
+.auth-card{width:100%;max-width:380px}
+#auth input{display:block;width:100%;margin:6px 0}
+#auth .pri{width:100%;margin-top:6px}
+.pm{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Zuhause</h1><div class="hr"><span id="sync">Verbinde …</span><a id="gear" href="#einstellungen" aria-label="Einstellungen">⚙️</a></div></header>
+<main>
+<div id="rem" role="status"></div>
+
+<section id="v-einkauf">
+  <div class="pills" id="s-pills"></div>
+  <div class="pm" id="s-pm" hidden></div>
+  <div class="card">
+    <div class="row">
+      <input type="text" id="s-text" placeholder="Was fehlt? (mehrere mit Komma)" autocomplete="off" enterkeyhint="done">
+      <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
+    </div>
+    <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0">📚 Vegane Artikel durchsuchen</button>
+    <div id="s-catbox" hidden></div>
+    <div class="chips" id="s-sug" hidden></div>
+    <div id="s-rec">
+      <div id="s-rec-h" class="hint" style="margin-bottom:0">Zuletzt gekauft</div>
+      <div class="chips" id="s-chips" style="margin-top:6px"></div>
+    </div>
+  </div>
+  <div class="card"><ul id="s-list"></ul></div>
+  <div class="row" style="justify-content:space-between">
+    <span class="hint" id="s-count"></span>
+    <button class="ghost" id="s-clear">Erledigte ausblenden</button>
+  </div>
+</section>
+
+<section id="v-todos">
+  <div class="pills" id="t-pills"></div>
+  <div class="pm" id="t-pm" hidden></div>
+  <div class="card">
+    <div class="row">
+      <input type="text" id="t-text" placeholder="Neues To-do" autocomplete="off" enterkeyhint="done">
+      <button class="pri" id="t-add" aria-label="Hinzufügen">+</button>
+    </div>
+    <div class="opts">
+      <label>für <select id="t-for"><option value="me">Mich</option><option value="shared">Gemeinsam</option></select></label>
+      <label>Wichtigkeit <select id="t-prio"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></label>
+    </div>
+    <div class="opts">
+      <label>fällig <input type="date" id="t-due"></label>
+      <label>wiederholen <select id="t-rep"><option value="">nie</option><option value="d">täglich</option><option value="w">wöchentlich</option><option value="m">monatlich</option></select></label>
+    </div>
+    <p class="hint" style="margin-bottom:0">Fällige To-dos erscheinen als Erinnerung oben, sobald du die App öffnest.</p>
+  </div>
+  <div class="seg" id="t-seg"></div>
+  <div class="card"><ul id="t-list"></ul></div>
+  <div class="card" id="hh"></div>
+</section>
+
+<section id="v-statistik">
+  <div class="seg" id="st-seg"><button data-r="7">7 Tage</button><button data-r="30" class="on">30 Tage</button><button data-r="0">Alles</button></div>
+  <div id="st-body"></div>
+</section>
+
+<section id="v-rezepte">
+  <div class="card" id="r-intro">
+    <b>Was darf es heute sein?</b>
+    <p class="hint" style="margin-top:4px">Frag nach veganen Rezepten und setze die Zutaten mit einem Tipp auf die Einkaufsliste.</p>
+    <div class="chips" id="r-starters"></div>
+  </div>
+  <div id="r-log"></div>
+  <div class="card"><div class="row">
+    <input type="text" id="r-text" placeholder="z. B. Linsen-Curry für 4 Personen" autocomplete="off" enterkeyhint="send">
+    <button class="pri" id="r-send" aria-label="Senden">➤</button>
+  </div></div>
+  <div class="row" style="justify-content:space-between"><span class="hint" id="r-note">Antworten von Claude können Fehler enthalten. Prüfe Zutaten und Mengen.</span><button class="ghost" id="r-new">Neuer Chat</button></div>
+</section>
+
+<section id="v-einstellungen">
+  <h2>Konto</h2>
+  <div class="card">
+    <p class="hint" style="margin-top:0" id="acct-info">Nicht verbunden. Die Daten bleiben nur auf diesem Gerät. Die Einrichtung steht in der Anleitung SETUP.md.</p>
+    <div id="acct-box" hidden>
+      <div class="row"><input type="text" id="acct-name" placeholder="Anzeigename" maxlength="40"><button id="acct-save">Speichern</button></div>
+      <p class="hint">Deine Konto-ID (für die Zugriffsregeln in Firebase):</p>
+      <div class="row"><input type="text" id="acct-uid" readonly><button id="acct-copy">Kopieren</button></div>
+      <button class="rs" id="acct-out">Abmelden</button>
+    </div>
+  </div>
+
+  <h2>Mit deiner Frau teilen</h2>
+  <div class="card">
+    <p class="hint" style="margin-top:0">Schick ihr diesen Link. Sie legt damit ein Konto mit ihrer E-Mail an. Damit sie Zugriff bekommt, trägst du ihre Konto-ID einmal in die Firebase-Regeln ein (siehe SETUP.md).</p>
+    <div class="row"><input type="text" id="lnk" readonly><button id="lnk-copy">Kopieren</button></div>
+    <p class="hint" style="margin-bottom:0">Status: <span id="set-sync">…</span></p>
+  </div>
+
+  <h2>Als App installieren</h2>
+  <div class="card">
+    <button class="pri" id="inst" hidden style="width:100%;margin-bottom:8px">Installieren</button>
+    <p class="hint" style="margin:0">iPhone: In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Android: In Chrome Menü ⋮ öffnen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p>
+  </div>
+
+  <h2>Rezept-Assistent</h2>
+  <div class="card">
+    <p class="hint" style="margin-top:0">Der Assistent nutzt die Claude-Schnittstelle mit deinem eigenen API-Schlüssel. Du erstellst ihn auf console.anthropic.com unter „API Keys“. Die Nutzung wird dort nach Verbrauch abgerechnet. Der Schlüssel bleibt nur auf diesem Gerät gespeichert.</p>
+    <div class="row"><input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off"><button id="key-save">Speichern</button></div>
+    <p class="hint" id="key-info" style="margin-bottom:0"></p>
+  </div>
+
+  <h2>Anzeige</h2>
+  <div class="card">
+    <label class="set-row"><input type="checkbox" id="p-grp"><span>Einkaufsliste nach Abteilungen sortieren<small>Obst, Gemüse, Brot usw. wie in einer typischen Ladenrunde.</small></span></label>
+    <label class="set-row"><input type="checkbox" id="p-auto"><span>Abgehakte Artikel sofort ausblenden<small>Gilt nur auf diesem Gerät. Die Statistik bleibt erhalten.</small></span></label>
+    <label class="set-row"><input type="checkbox" id="p-rem"><span>Erinnerung oben anzeigen<small>Zeigt fällige und überfällige To-dos beim Öffnen der App.</small></span></label>
+  </div>
+
+  <h2>Sicherung</h2>
+  <div class="card">
+    <div class="row"><button id="bk-copy">Sicherung kopieren</button><button id="bk-restore">Sicherung einlesen</button></div>
+    <div id="bk-area"></div>
+    <p class="hint" style="margin-bottom:0">Die Sicherung ist ein Text mit allen Listen, To-dos und Artikeln. Speichere ihn zum Beispiel in einer Notiz. Beim Einlesen werden die Daten zu den vorhandenen hinzugefügt.</p>
+  </div>
+
+  <h2>Zurücksetzen</h2>
+  <div class="card">
+    <p class="hint" style="margin-top:0">Achtung: Das gilt für alle im Haushalt, weil die Daten gemeinsam sind. Jede Aktion verlangt eine zweite Bestätigung.</p>
+    <button class="rs" id="rs-todo">Offene To-dos der aktuellen Liste löschen</button>
+    <button class="rs" id="rs-shop">Aktuelle Einkaufsliste leeren</button>
+    <button class="rs" id="rs-stats">Statistik zurücksetzen</button>
+    <button class="rs" id="rs-all">Alles zurücksetzen</button>
+    <p class="hint" style="margin-bottom:0">„Statistik“ löscht alle abgehakten Artikel und erledigten To-dos. „Alles“ löscht zusätzlich alle Listen und offenen Einträge. Die Personen im Haushalt bleiben erhalten.</p>
+  </div>
+</section>
+
+</main>
+<nav>
+  <a href="#einkauf" data-v="einkauf"><b>🛒</b>Einkauf</a>
+  <a href="#todos" data-v="todos"><b>✅</b>To-dos<i id="nb" hidden></i></a>
+  <a href="#rezepte" data-v="rezepte" id="nav-rz"><b>👩‍🍳</b>Rezepte</a>
+  <a href="#statistik" data-v="statistik"><b>📊</b>Statistik</a>
+</nav>
+<div id="auth" hidden>
+  <div class="card auth-card">
+    <h2 style="margin:0 0 8px;color:var(--ink);font-size:20px">Willkommen bei Zuhause</h2>
+    <div class="seg" id="au-seg"><button data-m="in" class="on">Anmelden</button><button data-m="up">Konto erstellen</button></div>
+    <input type="text" id="au-name" placeholder="Dein Name (sieht der Haushalt)" autocomplete="name" hidden>
+    <input type="text" id="au-mail" placeholder="E-Mail" autocomplete="email" inputmode="email" autocapitalize="off">
+    <input type="password" id="au-pw" placeholder="Passwort (mindestens 6 Zeichen)" autocomplete="current-password">
+    <button class="pri" id="au-go">Anmelden</button>
+    <button class="ghost" id="au-reset" style="width:100%">Passwort vergessen?</button>
+    <p class="hint" id="au-msg" role="status"></p>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+  'use strict';
+  var PRIO={1:'Hoch',2:'Mittel',3:'Niedrig'};
+  var REP={d:'täglich',w:'wöchentlich',m:'monatlich'};
+  var DEF={shopping:{id:'einkauf',name:'Einkauf'},todos:{id:'todos',name:'To-dos'}};
+  /* Katalog: nur grundsätzlich vegane Artikel, in der Reihenfolge einer typischen Ladenrunde */
+  var CAT=[
+    ['Obst','Äpfel,Birnen,Bananen,Orangen,Mandarinen,Zitronen,Limetten,Grapefruit,Trauben,Erdbeeren,Himbeeren,Heidelbeeren,Brombeeren,Kirschen,Pflaumen,Zwetschgen,Aprikosen,Pfirsiche,Nektarinen,Melone,Wassermelone,Ananas,Mango,Kiwi,Avocado,Datteln,Feigen,Granatapfel,Papaya,Rhabarber'],
+    ['Gemüse','Tomaten,Cherrytomaten,Gurken,Rüebli,Kartoffeln,Süsskartoffeln,Zwiebeln,Rote Zwiebeln,Knoblauch,Peperoni,Zucchetti,Auberginen,Broccoli,Blumenkohl,Fenchel,Sellerie,Lauch,Spinat,Mangold,Kohlrabi,Rotkohl,Weisskohl,Wirz,Rosenkohl,Randen,Radieschen,Champignons,Pilze,Kürbis,Mais,Erbsen,Bohnen,Spargel,Ingwer,Chili,Frühlingszwiebeln,Rettich,Pak Choi'],
+    ['Salat & Kräuter','Kopfsalat,Eisbergsalat,Nüsslisalat,Rucola,Blattsalat,Federkohl,Petersilie,Basilikum,Schnittlauch,Koriander,Minze,Dill,Thymian,Rosmarin,Salbei,Sprossen,Kresse'],
+    ['Brot & Backwaren','Brot,Vollkornbrot,Ruchbrot,Baguette,Toastbrot,Fladenbrot,Tortillas,Wraps,Knäckebrot,Reiswaffeln,Pita,Brötchen,Burgerbrötchen,Pizzateig'],
+    ['Pflanzliche Milch & Joghurt','Hafermilch,Hafer Barista,Sojadrink,Mandeldrink,Reisdrink,Kokosmilch,Sojajoghurt,Haferjoghurt,Kokosjoghurt,Pflanzliche Sahne,Haferkochcreme,Vegane Butter,Vegane Margarine,Veganer Käse,Veganer Frischkäse'],
+    ['Tofu & Fleischersatz','Tofu,Räuchertofu,Seidentofu,Tempeh,Seitan,Veganes Hackfleisch,Vegane Burger,Vegane Würstchen,Vegane Nuggets,Sojaschnetzel,Veganer Aufschnitt,Falafel'],
+    ['Hülsenfrüchte & Konserven','Kichererbsen,Kidneybohnen,Weisse Bohnen,Schwarze Bohnen,Linsen rot,Linsen braun,Belugalinsen,Gehackte Tomaten,Passata,Tomatenmark,Pelati,Oliven,Artischocken,Gemüsebouillon,Sauerkraut,Gewürzgurken'],
+    ['Pasta, Reis & Getreide','Spaghetti,Penne,Fusilli,Vollkornpasta,Linsenpasta,Reisnudeln,Udon-Nudeln,Reis,Basmatireis,Vollkornreis,Risottoreis,Couscous,Bulgur,Quinoa,Hirse,Polenta,Haferflocken,Müesli'],
+    ['Aufstriche & Saucen','Hummus,Erdnussbutter,Mandelmus,Tahini,Konfitüre,Ahornsirup,Agavendicksaft,Senf,Ketchup,Sojasauce,Sambal Oelek,Veganes Pesto,Currypaste,Vegane Mayonnaise,Essig,Balsamico,Tomatensauce,Sriracha,Misopaste'],
+    ['Öle, Gewürze & Backen','Olivenöl,Rapsöl,Sonnenblumenöl,Kokosöl,Sesamöl,Salz,Pfeffer,Paprikapulver,Kurkuma,Kreuzkümmel,Zimt,Currypulver,Oregano,Hefeflocken,Backpulver,Natron,Vanillezucker,Zucker,Rohrzucker,Puderzucker,Mehl,Dinkelmehl,Vollkornmehl,Maisstärke,Kakaopulver,Trockenhefe'],
+    ['Nüsse, Samen & Snacks','Mandeln,Baumnüsse,Haselnüsse,Cashews,Erdnüsse,Pistazien,Sonnenblumenkerne,Kürbiskerne,Chiasamen,Leinsamen,Sesam,Rosinen,Dörrfrüchte,Studentenfutter,Popcorn,Tortilla-Chips,Salzbrezeln,Vegane Schokolade'],
+    ['Getränke','Wasser,Mineralwasser,Apfelsaft,Orangensaft,Traubensaft,Tee,Grüntee,Kräutertee,Kaffee,Kaffeebohnen,Eistee,Sirup,Limonade,Kokoswasser'],
+    ['Tiefkühl','Tiefkühlgemüse,Tiefkühlspinat,Tiefkühlbeeren,Pommes frites,Edamame,Gemüsemischung,Vegane Pizza,Sorbet'],
+    ['Haushalt','WC-Papier,Küchenpapier,Taschentücher,Spülmittel,Waschmittel,Abfallsäcke,Schwamm,Backpapier,Alufolie,Frischhaltefolie,Gefrierbeutel,Servietten']
+  ];
+  var CATNAMES=[],CATIDX={},CATSORT=[];
+  CAT.forEach(function(c,ci){c[1]=c[1].split(',').map(function(n){return n.trim()});c[1].forEach(function(n){CATNAMES.push(n);CATIDX[n.toLowerCase()]=ci})});
+  CATSORT=CATNAMES.map(function(n){return n.toLowerCase()}).filter(function(n){return n.length>=4}).sort(function(a,b){return b.length-a.length});
+  function catIdx(text){
+    var t=text.toLowerCase().trim();
+    if(Object.prototype.hasOwnProperty.call(CATIDX,t))return CATIDX[t];
+    for(var i=0;i<CATSORT.length;i++){var n=CATSORT[i];if(t.indexOf(n)===0||t.indexOf(' '+n)>=0)return CATIDX[n]}
+    return -1;
+  }
+  function catOf(t){var i=catIdx(t);return i<0?'Sonstiges':CAT[i][0]}
+  function catRank(n){for(var i=0;i<CAT.length;i++)if(CAT[i][0]===n)return i;return 99}
+  var S={shopping:[],todos:[],lists:[],members:[]};
+  var db=null,userApi=null,me='lokal',names={},filter='mine',gotData=false,range=30;
+  var LS='zuhause-v1',CS='zuhause-cur-v1';
+  var cur={shopping:DEF.shopping.id,todos:DEF.todos.id};
+  var panel={shopping:null,todos:null};
+  var PF='zuhause-prefs2',prefs={autoHide:false,rem:true,group:true};
+  try{var pp0=JSON.parse(localStorage.getItem(PF)||'null');if(pp0){prefs.autoHide=!!pp0.autoHide;prefs.rem=pp0.rem!==false;prefs.group=pp0.group!==false}}catch(e){}
+
+  var $=function(s){return document.querySelector(s)};
+  function h(tag,props){
+    var e=document.createElement(tag),kids=Array.prototype.slice.call(arguments,2);
+    for(var k in (props||{})){
+      var v=props[k];
+      if(k==='class')e.className=v;
+      else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+      else if(v===true)e.setAttribute(k,'');
+      else if(v!==false&&v!=null)e.setAttribute(k,v);
+    }
+    kids.flat().forEach(function(c){if(c!=null&&c!==false)e.append(c)});
+    return e;
+  }
+  var uid=function(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)};
+  var toastT;
+  function toast(m,undo,ms){
+    var t=$('#toast');t.replaceChildren(m);
+    if(undo){
+      t.append(h('button',{class:'ghost',style:'color:inherit;text-decoration:underline;padding:0 0 0 10px',onclick:function(){t.classList.remove('on');undo()}},'Rückgängig'));
+      t.style.pointerEvents='auto';
+    }else t.style.pointerEvents='none';
+    t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on')},ms||2200);
+  }
+
+  /* ---------- lokaler Zwischenspeicher ---------- */
+  function loadLocal(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shopping=d.shopping||[];S.todos=d.todos||[];S.lists=d.lists||[];S.members=d.members||[]}}catch(e){}
+    try{var c=JSON.parse(localStorage.getItem(CS)||'null');if(c){cur.shopping=c.shopping||cur.shopping;cur.todos=c.todos||cur.todos}}catch(e){}}
+  function mirror(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+  function saveCur(){try{localStorage.setItem(CS,JSON.stringify(cur))}catch(e){}}
+
+  /* ---------- Speichern ---------- */
+  async function save(coll,item){
+    var i=S[coll].findIndex(function(x){return x.id===item.id});
+    if(i<0)S[coll].push(item);else S[coll][i]=item;
+    mirror();render();
+    if(db){try{await db.doc(coll+'/'+item.id).set(item)}catch(e){toast('Konnte nicht gespeichert werden')}}
+  }
+  async function remove(coll,id){
+    S[coll]=S[coll].filter(function(x){return x.id!==id});
+    mirror();render();
+    if(db){try{await db.doc(coll+'/'+id).delete()}catch(e){toast('Konnte nicht gelöscht werden')}}
+  }
+  function who(id){return id===me?'Ich':(names[id]||'Partner:in')}
+  function others(){
+    var ids=[];
+    S.todos.forEach(function(t){[t.owner,t.doneBy].forEach(function(x){if(x&&x!==me&&ids.indexOf(x)<0)ids.push(x)})});
+    S.shopping.forEach(function(i){if(i.by&&i.by!==me&&ids.indexOf(i.by)<0)ids.push(i.by)});
+    S.lists.forEach(function(l){if(l.by&&l.by!==me&&ids.indexOf(l.by)<0)ids.push(l.by)});
+    S.members.forEach(function(m){if(m.id&&m.id!==me&&ids.indexOf(m.id)<0)ids.push(m.id)});
+    return ids;
+  }
+
+  /* ---------- Listen ---------- */
+  function listsOf(kind){
+    var d=DEF[kind],st=S.lists.filter(function(l){return l.kind===kind}).sort(function(a,b){return (a.ts||0)-(b.ts||0)});
+    if(!st.some(function(l){return l.id===d.id}))st.unshift({id:d.id,kind:kind,name:d.name,ts:0,virtual:true});
+    return st;
+  }
+  function curList(kind){
+    var ls=listsOf(kind),c=ls.find(function(l){return l.id===cur[kind]});
+    if(!c){c=ls[0];cur[kind]=c.id}
+    return c;
+  }
+  var inList=function(kind,it){return (it.list||DEF[kind].id)===curList(kind).id};
+  function setCur(kind,id){cur[kind]=id;saveCur()}
+  function renderPills(kind){
+    var box=$(kind==='shopping'?'#s-pills':'#t-pills');box.replaceChildren();
+    var c=curList(kind);
+    listsOf(kind).forEach(function(l){
+      box.append(h('button',{class:'pill'+(l.id===c.id?' on':''),onclick:function(){
+        if(l.id===c.id){panel[kind]=panel[kind]==='manage'?null:'manage'}else{setCur(kind,l.id);panel[kind]=null}
+        buildPanel(kind);render();
+      }},l.name+(l.id===c.id?' ⋯':'')));
+    });
+    box.append(h('button',{class:'pill add',onclick:function(){panel[kind]=panel[kind]==='new'?null:'new';buildPanel(kind)}},'+ Liste'));
+  }
+  function buildPanel(kind){
+    var box=$(kind==='shopping'?'#s-pm':'#t-pm');box.replaceChildren();
+    var mode=panel[kind];box.hidden=!mode;if(!mode)return;
+    var c=curList(kind);
+    if(mode==='new'){
+      var inp=h('input',{type:'text',placeholder:'Name der neuen Liste',maxlength:'40'});
+      var go=function(){
+        var n=inp.value.trim();if(!n)return;
+        var id=uid();setCur(kind,id);panel[kind]=null;buildPanel(kind);
+        save('lists',{id:id,kind:kind,name:n,ts:Date.now(),by:me});
+      };
+      inp.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+      box.append(h('div',{class:'row'},inp,h('button',{class:'pri',onclick:go},'Anlegen')));
+      setTimeout(function(){inp.focus()},0);
+    }else{
+      var ren=h('input',{type:'text',maxlength:'40'});ren.value=c.name;
+      var sv=function(){
+        var n=ren.value.trim();if(!n)return;
+        panel[kind]=null;buildPanel(kind);
+        save('lists',{id:c.id,kind:kind,name:n,ts:c.ts||0,by:c.by||me});
+      };
+      ren.addEventListener('keydown',function(e){if(e.key==='Enter')sv()});
+      box.append(h('div',{class:'row'},ren,h('button',{class:'pri',onclick:sv},'Umbenennen')));
+      if(!c.virtual&&c.id!==DEF[kind].id){
+        var del=h('button',{class:'ghost danger',style:'margin-top:6px'},'Liste löschen');
+        var armed=false;
+        del.addEventListener('click',function(){
+          if(!armed){armed=true;del.textContent='Wirklich? Liste samt Inhalt löschen';return}
+          var coll=kind;
+          S[coll].filter(function(i){return i.list===c.id}).forEach(function(i){remove(coll,i.id)});
+          setCur(kind,DEF[kind].id);panel[kind]=null;buildPanel(kind);
+          remove('lists',c.id);
+        });
+        box.append(del);
+      }
+    }
+  }
+
+  /* ---------- Einkauf ---------- */
+  function addShop(str){
+    var parts=str.split(/[\n,;]+/).map(function(s){return s.trim()}).filter(Boolean),L=curList('shopping').id;
+    parts.forEach(function(p){
+      if(S.shopping.some(function(i){return !i.done&&inList('shopping',i)&&i.text.toLowerCase()===p.toLowerCase()}))return;
+      save('shopping',{id:uid(),text:p,done:false,by:me,ts:Date.now(),list:L});
+    });
+  }
+  function curToken(){
+    var v=$('#s-text').value,i=Math.max(v.lastIndexOf(','),v.lastIndexOf(';'));
+    return {head:v.slice(0,i+1),tok:v.slice(i+1).trim(),more:v.slice(0,i+1).trim().length>0};
+  }
+  function sugFor(tok){
+    var q=tok.toLowerCase(),open={},m={};
+    S.shopping.forEach(function(i){
+      var k=i.text.toLowerCase();
+      if(!i.done&&!i.archived&&inList('shopping',i))open[k]=1;
+      var o=m[k]||(m[k]={k:k,l:i.text,n:0,last:0});
+      o.n++;o.last=Math.max(o.last,i.doneAt||i.ts||0);
+    });
+    CATNAMES.forEach(function(n){var k=n.toLowerCase();if(!m[k])m[k]={k:k,l:n,n:0,last:0}});
+    return Object.keys(m).map(function(k){return m[k]})
+      .filter(function(o){return !open[o.k]&&o.k!==q&&o.k.indexOf(q)>=0})
+      .sort(function(a,b){
+        var ra=a.k.indexOf(q)===0?0:(a.k.indexOf(' '+q)>=0?1:2),rb=b.k.indexOf(q)===0?0:(b.k.indexOf(' '+q)>=0?1:2);
+        return ra-rb||b.n-a.n||b.last-a.last;
+      }).slice(0,6);
+  }
+  function updateSug(){
+    var t=curToken(),box=$('#s-sug');box.replaceChildren();
+    var list=t.tok?sugFor(t.tok):[];
+    box.hidden=!list.length;$('#s-rec').hidden=!!t.tok;
+    list.forEach(function(o){
+      box.append(h('button',{class:'chip',onclick:function(){
+        var c=curToken(),inp=$('#s-text');
+        if(!c.more){addShop(o.l);inp.value=''}else inp.value=c.head+' '+o.l+', ';
+        inp.focus();updateSug();
+      }},o.l));
+    });
+  }
+  function buildCat(){
+    var box=$('#s-catbox');if(box.hidden)return;
+    var top=box.scrollTop,open={};
+    S.shopping.forEach(function(i){if(!i.done&&!i.archived&&inList('shopping',i))open[i.text.toLowerCase()]=1});
+    box.replaceChildren(h('p',{class:'hint'},'Nur Artikel, die grundsätzlich vegan sind. Prüfe im Laden trotzdem die Zutatenliste.'));
+    CAT.forEach(function(c){
+      box.append(h('h3',null,c[0]),h('div',{class:'chips',style:'margin-top:6px'},c[1].map(function(n){
+        var has=!!open[n.toLowerCase()];
+        return h('button',{class:'chip'+(has?' has':''),onclick:function(){if(!has)addShop(n)}},(has?'✓ ':'+ ')+n);
+      })));
+    });
+    box.scrollTop=top;
+  }
+  function renderShop(){
+    var all=S.shopping.filter(function(i){return inList('shopping',i)&&!i.archived});
+    var open=all.filter(function(i){return !i.done}).sort(function(a,b){return a.ts-b.ts});
+    var done=all.filter(function(i){return i.done}).sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0)});
+    var ul=$('#s-list');ul.replaceChildren();
+    if(!open.length&&!done.length)ul.append(h('li',{class:'empty'},'Die Liste ist leer. Füge oben etwas hinzu.'));
+    var seq=[];
+    if(prefs.group){
+      var gs={},order=[];
+      open.forEach(function(i){var c=catOf(i.text);if(!gs[c]){gs[c]=[];order.push(c)}gs[c].push(i)});
+      order.sort(function(a,b){return catRank(a)-catRank(b)});
+      order.forEach(function(c){seq.push({hdr:c});gs[c].forEach(function(i){seq.push(i)})});
+      if(done.length)seq.push({hdr:'Abgehakt'});
+    }else seq=open.slice();
+    seq=seq.concat(done);
+    seq.forEach(function(i){
+      if(i.hdr){ul.append(h('li',{class:'cathdr'},i.hdr));return}
+      ul.append(h('li',{class:'it'+(i.done?' done':'')},
+        h('button',{class:'chk',role:'checkbox','aria-checked':String(!!i.done),'aria-label':i.text,onclick:function(){
+          var nd=!i.done,up=Object.assign({},i,{done:nd,doneAt:nd?Date.now():null});
+          if(nd&&prefs.autoHide){up.archived=true;toast('Abgehakt',function(){save('shopping',Object.assign({},i,{done:false,doneAt:null,archived:false}))},4000)}
+          save('shopping',up);
+        }},'✓'),
+        h('div',{class:'tx'},i.text,i.note?h('small',null,i.note):null),
+        h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('shopping',i.id)}},'✕')));
+    });
+    $('#s-count').textContent=open.length?open.length+' noch zu kaufen':(done.length?'Alles erledigt 🎉':'');
+    $('#s-clear').hidden=!done.length;
+    /* zuletzt gekauft: aus allen Listen, nach letztem Kauf */
+    var have=new Set(open.map(function(i){return i.text.toLowerCase()}));
+    var seen={},rec=[];
+    S.shopping.filter(function(i){return i.doneAt}).sort(function(a,b){return b.doneAt-a.doneAt}).forEach(function(i){
+      var k=i.text.toLowerCase();
+      if(seen[k])return;seen[k]=1;
+      if(!have.has(k))rec.push(i.text);
+    });
+    rec=rec.slice(0,14);
+    var c=$('#s-chips');c.replaceChildren();
+    rec.forEach(function(s){c.append(h('button',{class:'chip',onclick:function(){addShop(s)}},'+ '+s))});
+    $('#s-rec-h').textContent=rec.length?'Zuletzt gekauft':'Hier erscheinen später deine zuletzt gekauften Artikel.';
+    updateSug();buildCat();
+  }
+
+  /* ---------- To-dos ---------- */
+  var mine=function(t){return t.owner===me||t.shared};
+  function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+  var todayS=function(){return ymd(new Date())};
+  function dueLabel(due){
+    var t=todayS();if(due===t)return 'heute';
+    var d=new Date(due+'T00:00'),tm=new Date();tm.setDate(tm.getDate()+1);
+    if(due===ymd(tm))return 'morgen';
+    return d.toLocaleDateString('de-CH',{weekday:'short',day:'numeric',month:'numeric'});
+  }
+  function nextDue(t){
+    var t0=new Date(todayS()+'T00:00'),b=t.due?new Date(t.due+'T00:00'):t0;
+    function step(d){if(t.repeat==='d')d.setDate(d.getDate()+1);else if(t.repeat==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1)}
+    step(b);var n=0;while(b<t0&&n++<400)step(b);
+    return ymd(b);
+  }
+  function toggleTodo(t){
+    var nd=!t.done,up=Object.assign({},t,{done:nd,doneAt:nd?Date.now():null,doneBy:nd?me:null}),nid=null;
+    if(nd&&t.repeat&&!t.spawned){
+      up.spawned=true;nid=uid();
+      save('todos',{id:nid,text:t.text,done:false,owner:t.owner,shared:!!t.shared,prio:t.prio,ts:Date.now(),list:t.list,due:nextDue(t),repeat:t.repeat});
+    }
+    save('todos',up);
+    if(nd)toast('Erledigt',function(){
+      if(nid)remove('todos',nid);
+      save('todos',Object.assign({},t,{done:false,doneAt:null,doneBy:null}));
+    },4500);
+  }
+  function fillFor(){
+    var sel=$('#t-for'),ids=others(),key=ids.join('|')+'|'+JSON.stringify(ids.map(function(i){return names[i]||''}));
+    if(sel.dataset.key===key)return;
+    var v=sel.value;sel.dataset.key=key;sel.replaceChildren(h('option',{value:'me'},'Mich'));
+    ids.forEach(function(id){sel.append(h('option',{value:id},names[id]||'Partner:in'))});
+    sel.append(h('option',{value:'shared'},'Gemeinsam'));
+    if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
+  }
+  function renderTodos(){
+    buildSeg();
+    var list=S.todos.filter(function(t){return inList('todos',t)&&!t.archived&&!t.done&&fmatch(t)});
+    var open=list.filter(function(t){return !t.done}).sort(function(a,b){return (a.due||'9999').localeCompare(b.due||'9999')||(a.prio-b.prio)||(a.ts-b.ts)});
+    var today=todayS();
+    function row(t){
+      var meta=[];
+      if(t.due&&!t.done){var late=t.due<today;meta.push(h('span',{class:late?'late':''},(late?'überfällig · ':'fällig ')+dueLabel(t.due)))}
+      meta.push(PRIO[t.prio]||'Mittel');
+      meta.push(t.shared?'gemeinsam':who(t.owner));
+      if(t.repeat)meta.push('↻ '+REP[t.repeat]);
+      var m=h('small',null);
+      meta.forEach(function(x,i){if(i)m.append(' · ');m.append(x)});
+      return h('li',{class:'it'+(t.done?' done':'')},
+        h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
+        h('div',{class:'tx'},t.text,m),
+        h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'));
+    }
+    var ul=$('#t-list');ul.replaceChildren();
+    if(!open.length)ul.append(h('li',{class:'empty'},'Nichts offen. Gut gemacht!'));
+    open.forEach(function(t){ul.append(row(t))});
+    fillFor();renderHH();
+  }
+  function fmatch(t){return filter==='all'||(filter==='mine'?mine(t):(t.owner===filter||!!t.shared))}
+  function buildSeg(){
+    var box=$('#t-seg');box.replaceChildren();
+    var opts=[['mine','Meine'],['all','Alle']].concat(others().map(function(id){return [id,names[id]||'Partner:in']}));
+    if(!opts.some(function(o){return o[0]===filter}))filter='mine';
+    opts.forEach(function(o){box.append(h('button',{class:o[0]===filter?'on':'',onclick:function(){filter=o[0];renderTodos()}},o[1]))});
+  }
+  function renderHH(){
+    var box=$('#hh');box.replaceChildren(h('h3',null,'Haushalt'));
+    var oth=others();
+    [me].concat(oth).forEach(function(id){
+      var n=S.todos.filter(function(t){return !t.done&&!t.archived&&(t.owner===id||t.shared)}).length;
+      box.append(h('div',{class:'row',style:'justify-content:space-between;padding:4px 0'},
+        h('span',null,id===me?'Ich':(names[id]||'Partner:in')),
+        h('span',{class:'hint',style:'margin:0'},n+' offen')));
+    });
+    box.append(h('p',{class:'hint',style:'margin-bottom:0'},oth.length
+      ?'Gemeinsame To-dos sehen und erledigen alle. Oben wählst du, wessen To-dos du siehst. Mit „für“ beim Anlegen weist du eine Aufgabe einer Person zu.'
+      :'Noch niemand sonst. Gib die App über „Teilen“ in Claude mit Schreibrechten frei. Sobald die Person sie öffnet, erscheint sie hier.'));
+  }
+  function renderRem(){
+    var today=todayS();
+    var due=S.todos.filter(function(t){return !t.done&&!t.archived&&mine(t)&&t.due&&t.due<=today});
+    var box=$('#rem'),nb=$('#nb');
+    nb.hidden=!due.length;nb.textContent=due.length;
+    box.classList.toggle('on',!!due.length&&prefs.rem);box.replaceChildren();
+    if(!due.length||!prefs.rem)return;
+    var late=due.filter(function(t){return t.due<today}),now=due.filter(function(t){return t.due===today});
+    box.append(h('b',null,'🔔 Erinnerung: '),
+      [now.length?now.length+' heute fällig ('+now.slice(0,3).map(function(t){return t.text}).join(', ')+(now.length>3?' …':'')+')':'',
+       late.length?late.length+' überfällig ('+late.slice(0,3).map(function(t){return t.text}).join(', ')+(late.length>3?' …':'')+')':''].filter(Boolean).join(' · '));
+  }
+
+  /* ---------- Statistik ---------- */
+  function since(){return range?Date.now()-range*864e5:0}
+  function top(items,n){
+    var m={};
+    items.forEach(function(t){var k=t.toLowerCase();if(!m[k])m[k]={l:t,n:0};m[k].n++});
+    return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.n-a.n||a.l.localeCompare(b.l)}).slice(0,n);
+  }
+  function bars(rows){
+    var max=Math.max.apply(null,rows.map(function(r){return r.n}).concat([1]));
+    return h('div',null,rows.map(function(r){
+      var i=h('i',null);i.style.width=Math.max(3,Math.round(r.n/max*100))+'%';
+      return h('div',{class:'brow'},h('span',{class:'bl',title:r.l},r.l),h('span',{class:'bt'},i),h('b',null,String(r.n)));
+    }));
+  }
+  function dur(ms){
+    var m=ms/6e4;if(m<90)return Math.max(1,Math.round(m))+' Min';
+    var hh=m/60;if(hh<48)return Math.round(hh)+' Std';
+    return (hh/24).toFixed(1).replace('.',',')+' Tage';
+  }
+  function weekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+  function tile(n,l){return h('div',{class:'tile'},h('b',null,String(n)),h('span',null,l))}
+  var showAll={s:false,t:false},qs={s:'',t:''},openK={};
+  function agoTxt(ms){
+    var d=Math.round((+new Date(todayS()+'T00:00')-(+new Date(new Date(ms).toDateString())))/864e5);
+    return d<=0?'heute':d===1?'gestern':'vor '+d+' Tagen';
+  }
+  function freqRows(ev){
+    var m={};
+    ev.forEach(function(e){
+      var k=e.t.toLowerCase(),o=m[k]||(m[k]={k:k,l:e.t,n:0,ts:[],last:0});
+      o.n++;o.ts.push(e.at);if(e.at>o.last){o.last=e.at;o.l=e.t}
+    });
+    return Object.keys(m).map(function(k){var o=m[k];o.ts.sort(function(a,b){return a-b});return o})
+      .sort(function(a,b){return b.n-a.n||b.last-a.last});
+  }
+  function freqCard(title,ev,key){
+    var rows=freqRows(ev),card=h('div',{class:'card'},h('h3',null,title));
+    if(!rows.length){card.append(h('div',{class:'empty'},'Noch keine Daten in diesem Zeitraum.'));return card}
+    var q=h('input',{type:'text',placeholder:'Suchen …',autocomplete:'off','aria-label':'Suchen'});q.value=qs[key];
+    var box=h('div',{style:'margin-top:8px'}),max=rows[0].n;
+    function fill(){
+      box.replaceChildren();
+      var f=qs[key].trim().toLowerCase();
+      var list=rows.filter(function(r){return !f||r.k.indexOf(f)>=0});
+      var shown=(f||showAll[key])?list:list.slice(0,10);
+      if(!list.length)box.append(h('div',{class:'empty'},'Nichts gefunden.'));
+      shown.forEach(function(r){
+        var bar=h('i',null);bar.style.width=Math.max(3,Math.round(r.n/max*100))+'%';
+        var info=['zuletzt '+agoTxt(r.last)];
+        if(r.n>1){
+          var gap=(r.ts[r.ts.length-1]-r.ts[0])/864e5/(r.n-1);
+          info.push(gap<1.5?'fast täglich':'ca. alle '+(gap<10?gap.toFixed(1).replace('.',','):Math.round(gap))+' Tage');
+        }
+        var dates=r.ts.slice().reverse().slice(0,40).map(function(t){return new Date(t).toLocaleDateString('de-CH',{day:'numeric',month:'numeric',year:'2-digit'})}).join(' · ');
+        var det=h('div',{class:'fd'},dates);det.hidden=!openK[key+r.k];
+        var head=h('div',{class:'brow',onclick:function(){openK[key+r.k]=!openK[key+r.k];det.hidden=!openK[key+r.k]}},
+          h('span',{class:'bl',title:r.l},r.l),h('span',{class:'bt'},bar),h('b',null,String(r.n)));
+        box.append(h('div',{class:'frow'},head,h('small',{class:'fi'},info.join(' · ')),det));
+      });
+      if(!f&&list.length>10)box.append(h('button',{class:'ghost',onclick:function(){showAll[key]=!showAll[key];fill()}},showAll[key]?'Weniger anzeigen':'Alle '+list.length+' anzeigen'));
+    }
+    q.addEventListener('input',function(){qs[key]=q.value;fill()});
+    fill();card.append(q,box,h('p',{class:'hint',style:'margin-bottom:0'},'Tippe auf einen Eintrag für alle Daten.'));
+    return card;
+  }
+  function renderStats(){
+    var box=$('#st-body');
+    if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+    box.replaceChildren();
+    var s0=since();
+    document.querySelectorAll('#st-seg button').forEach(function(b){b.classList.toggle('on',+b.dataset.r===range)});
+
+    /* Einkauf */
+    var bought=S.shopping.filter(function(i){return i.doneAt&&i.doneAt>=s0});
+    var cs=h('div',{class:'card'},h('h3',null,'Einkauf'));
+    cs.append(h('div',{class:'tiles'},tile(bought.length,'Artikel gekauft'),tile(top(bought.map(function(i){return i.text}),999).length,'verschiedene Artikel')));
+    box.append(cs,freqCard('Wie oft gekauft',bought.map(function(i){return {t:i.text,at:i.doneAt}}),'s'));
+
+    /* To-dos */
+    var doneT=S.todos.filter(function(t){return t.done&&(t.doneAt||t.ts)>=s0});
+    var openT=S.todos.filter(function(t){return !t.done}),today=todayS();
+    var overdue=openT.filter(function(t){return t.due&&t.due<today}).length;
+    var ct=h('div',{class:'card'},h('h3',null,'To-dos'));
+    ct.append(h('div',{class:'tiles'},tile(doneT.length,'erledigt'),tile(openT.length,'offen'),tile(overdue,'überfällig')));
+    var tt=doneT.filter(function(t){return t.doneAt&&t.ts&&t.doneAt>=t.ts});
+    if(tt.length){var avg=tt.reduce(function(a,t){return a+(t.doneAt-t.ts)},0)/tt.length;ct.append(h('p',{class:'hint'},'Durchschnittlich '+dur(avg)+' von der Erstellung bis zum Abhaken.'))}
+    if(doneT.length){
+      var pp={};doneT.forEach(function(t){var id=t.doneBy||t.owner||me;pp[id]=(pp[id]||0)+1});
+      var prow=Object.keys(pp).map(function(id){return {l:who(id),n:pp[id]}}).sort(function(a,b){return b.n-a.n});
+      ct.append(h('h3',{style:'margin-top:14px'},'Wer erledigt wie viel'),bars(prow));
+    }else ct.append(h('div',{class:'empty'},'Noch nichts erledigt in diesem Zeitraum.'));
+    box.append(ct,freqCard('Wie oft erledigt',doneT.map(function(t){return {t:t.text,at:t.doneAt||t.ts}}),'t'));
+
+    /* Verlauf 8 Wochen */
+    var cv=h('div',{class:'card'},h('h3',null,'Erledigte To-dos pro Woche'));
+    var w0=weekStart(new Date());w0.setDate(w0.getDate()-7*7);
+    var cnt=[];for(var i=0;i<8;i++)cnt.push(0);
+    S.todos.forEach(function(t){
+      if(!t.done||!t.doneAt)return;
+      var k=Math.floor((+weekStart(new Date(t.doneAt))-+w0)/6048e5+0.01);
+      if(k>=0&&k<8)cnt[k]++;
+    });
+    var max=Math.max.apply(null,cnt.concat([1])),cols=h('div',{class:'cols'});
+    cnt.forEach(function(n,k){
+      var d=new Date(+w0);d.setDate(d.getDate()+7*k);
+      var bar=h('i',null);bar.style.height=Math.round(n/max*78)+'px';
+      cols.append(h('div',{class:'col'},h('em',null,n?String(n):''),bar,h('small',null,d.getDate()+'.'+(d.getMonth()+1)+'.')));
+    });
+    cv.append(cols,h('p',{class:'hint'},'Jeweils Wochenbeginn (Montag).'));
+    box.append(cv);
+  }
+
+  /* ---------- Anzeige ---------- */
+  function render(){renderPills('shopping');renderPills('todos');renderShop();renderTodos();renderRem();renderStats()}
+  function setSync(txt,ok){var s=$('#sync');s.textContent=txt;s.classList.toggle('ok',!!ok);var e=$('#set-sync');if(e)e.textContent=txt}
+  function showView(){
+    var v=(location.hash||'#einkauf').slice(1);
+    if(['einkauf','todos','rezepte','statistik','einstellungen'].indexOf(v)<0)v='einkauf';
+    document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id==='v-'+v)});
+    $('#gear').classList.toggle('on',v==='einstellungen');
+    document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)});
+  }
+  window.addEventListener('hashchange',showView);
+
+  /* ---------- Ereignisse ---------- */
+  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value);i.value='';updateSug()}});
+  $('#s-text').addEventListener('input',updateSug);
+  $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat').textContent=b.hidden?'📚 Vegane Artikel durchsuchen':'📚 Katalog schliessen';buildCat()});
+  $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
+  $('#s-clear').addEventListener('click',function(){
+    S.shopping.filter(function(i){return i.done&&!i.archived&&inList('shopping',i)}).forEach(function(i){save('shopping',Object.assign({},i,{archived:true}))});
+  });
+  function addTodo(){
+    var i=$('#t-text'),v=i.value.trim();if(!v)return;
+    var f=$('#t-for').value,owner=(f==='me'||f==='shared')?me:f;
+    save('todos',{id:uid(),text:v,done:false,owner:owner,shared:f==='shared',prio:+$('#t-prio').value,ts:Date.now(),list:curList('todos').id,due:$('#t-due').value||null,repeat:$('#t-rep').value||null});
+    i.value='';
+  }
+  $('#t-add').addEventListener('click',addTodo);
+  $('#t-text').addEventListener('keydown',function(e){if(e.key==='Enter')addTodo()});
+  document.querySelectorAll('#st-seg button').forEach(function(b){b.addEventListener('click',function(){range=+b.dataset.r;renderStats()})});
+  $('#rem').addEventListener('click',function(){location.hash='#todos'});
+
+  /* ---------- Rezept-Assistent ---------- */
+  var sampleApi=null,sampleChecked=false,chat=[],busy=false,CH='zuhause-chat-v1';
+  try{chat=JSON.parse(localStorage.getItem(CH)||'[]')||[]}catch(e){chat=[]}
+  function saveChat(){try{localStorage.setItem(CH,JSON.stringify(chat.slice(-30)))}catch(e){}}
+  var INSTR='Du bist der Koch-Assistent in einer Haushalts-App in der Schweiz. Antworte auf Deutsch (Schweizer Schreibweise, kein ß), kurz und freundlich. '
+    +'Alle Rezepte müssen 100 % vegan sein (auch Bouillon, Pasta, Brot und Saucen). Wünscht jemand etwas Nicht-Veganes, schlage eine vegane Variante vor. '
+    +'Schlage pro Antwort höchstens 3 Rezepte vor (bei Rückfragen auch keines). Nutze für Zutaten wenn möglich diese Bezeichnungen: '+CATNAMES.join(', ')+'. '
+    +'Zutatennamen kurz und ohne Mengen (zum Beispiel "Linsen rot"), Mengen gehören in "amount". Setze "pantry":true bei Vorräten, die man meist zuhause hat (Salz, Pfeffer, Öl, Gewürze, Zucker, Mehl, Wasser). '
+    +'Antworte ausschliesslich mit einem JSON-Objekt ohne Markdown in genau dieser Form: {"reply":"Text","recipes":[{"title":"","time":"30 Min","servings":4,"ingredients":[{"name":"","amount":"","pantry":false}],"steps":["",""]}]}';
+  function openNames(){return S.shopping.filter(function(i){return !i.done&&!i.archived&&inList('shopping',i)}).map(function(i){return i.text}).slice(0,40)}
+  function addShopNote(text,note){
+    var k=text.toLowerCase();
+    if(S.shopping.some(function(i){return !i.done&&!i.archived&&inList('shopping',i)&&i.text.toLowerCase()===k}))return false;
+    save('shopping',{id:uid(),text:text,note:note||null,done:false,by:me,ts:Date.now(),list:curList('shopping').id});
+    return true;
+  }
+  function parseReply(t){
+    var a=t.indexOf('{'),b=t.lastIndexOf('}'),o;
+    try{o=JSON.parse(t.slice(a,b+1))}catch(e){return {reply:t.trim().slice(0,1500),recipes:[]}}
+    var rec=(Array.isArray(o.recipes)?o.recipes:[]).slice(0,3).map(function(r){
+      r=r||{};
+      return {
+        title:String(r.title||'Rezept').slice(0,80),
+        time:r.time?String(r.time).slice(0,30):'',
+        servings:r.servings?String(r.servings).slice(0,10):'',
+        ing:(Array.isArray(r.ingredients)?r.ingredients:[]).slice(0,40).map(function(x){
+          x=x||{};return {name:String(x.name||'').slice(0,60),amount:String(x.amount||'').slice(0,40),pantry:!!x.pantry,on:!x.pantry};
+        }).filter(function(x){return x.name}),
+        steps:(Array.isArray(r.steps)?r.steps:[]).slice(0,20).map(function(s){return String(s).slice(0,400)}),
+        added:false
+      };
+    });
+    return {reply:String(o.reply||'').slice(0,1500),recipes:rec};
+  }
+  function recipeCard(r){
+    var card=h('div',{class:'rcp'}),ul=h('ul',null),btn=h('button',{class:'pri',style:'width:100%;margin-top:8px'});
+    card.append(h('b',null,r.title),h('div',{class:'hint'},[r.time,r.servings?r.servings+' Portionen':''].filter(Boolean).join(' · ')));
+    function upd(){
+      var n=r.ing.filter(function(i){return i.on}).length;
+      btn.textContent=r.added?'✓ Zur Einkaufsliste hinzugefügt':'Auswahl zur Einkaufsliste ('+n+')';
+      btn.disabled=!n&&!r.added;
+    }
+    r.ing.forEach(function(i){
+      var c=h('button',{class:'chk',role:'checkbox','aria-checked':String(i.on),'aria-label':i.name},'✓');
+      c.addEventListener('click',function(){i.on=!i.on;c.setAttribute('aria-checked',String(i.on));r.added=false;upd();saveChat()});
+      var meta=[i.amount,i.pantry?'Vorrat':''].filter(Boolean).join(' · ');
+      ul.append(h('li',{class:'it'},c,h('div',{class:'tx'},i.name,meta?h('small',null,meta):null)));
+    });
+    btn.addEventListener('click',function(){
+      var n=0;r.ing.forEach(function(i){if(i.on&&addShopNote(i.name,i.amount))n++});
+      r.added=true;upd();saveChat();toast(n?n+' Artikel zur Einkaufsliste hinzugefügt':'Alles steht schon auf der Liste');
+    });
+    upd();card.append(ul,btn);
+    if(r.steps.length)card.append(h('details',null,h('summary',null,'Zubereitung'),h('ol',{class:'steps'},r.steps.map(function(s){return h('li',null,s)}))));
+    return card;
+  }
+  function renderChat(){
+    var log=$('#r-log');log.replaceChildren();
+    $('#r-intro').hidden=chat.length>0;
+    chat.forEach(function(m){
+      var b=h('div',{class:'msg '+m.role},h('div',{class:'bub'},m.text));
+      (m.recipes||[]).forEach(function(r){b.append(recipeCard(r))});
+      log.append(b);
+    });
+    if(busy)log.append(h('div',{class:'msg assistant'},h('div',{class:'bub'},'Claude überlegt …')));
+    $('#r-send').disabled=busy;
+    if(sampleChecked&&!sampleApi)$('#r-note').textContent='Der Assistent ist hier nicht verfügbar.';
+  }
+  function scrollEnd(){try{$('#r-text').scrollIntoView({block:'center'})}catch(e){}}
+  async function sendChat(text){
+    text=(text||'').trim();if(!text||busy)return;
+    if(!sampleApi){toast('Der Assistent ist hier nicht verfügbar');return}
+    text=text.slice(0,500);
+    var hist=chat.slice(-8).map(function(m){
+      return (m.role==='user'?'Nutzer: ':'Assistent: ')+m.text+(m.recipes&&m.recipes.length?' [Rezepte: '+m.recipes.map(function(r){return r.title}).join(', ')+']':'');
+    }).join('\n');
+    var on=openNames();
+    var input=INSTR+'\n\n'+(on.length?'Aktuell auf der Einkaufsliste: '+on.join(', ')+'.\n\n':'')+(hist?'Bisheriger Verlauf:\n'+hist+'\n\n':'')+'Neue Nachricht des Nutzers: '+text;
+    chat.push({role:'user',text:text});busy=true;$('#r-text').value='';renderChat();scrollEnd();
+    try{
+      var res=await sampleApi(input,{cache:false});
+      var p=parseReply((res&&res.text)||'');
+      chat.push({role:'assistant',text:p.reply||'Hier sind meine Vorschläge:',recipes:p.recipes});
+    }catch(e){
+      var code=e&&e.code;
+      chat.push({role:'assistant',text:code==='nokey'?'Trage zuerst in den Einstellungen deinen API-Schlüssel ein.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt. Versuche es nochmals.'});
+    }
+    busy=false;saveChat();renderChat();scrollEnd();
+  }
+  function buildChat(){
+    var st=$('#r-starters');
+    ['Was koche ich heute Abend?','Schnelles Mittagessen','Ein Rezept, das zu meiner Einkaufsliste passt','Wochenplan für 2 Personen'].forEach(function(s){
+      st.append(h('button',{class:'chip',onclick:function(){sendChat(s)}},s));
+    });
+    $('#r-send').addEventListener('click',function(){sendChat($('#r-text').value)});
+    $('#r-text').addEventListener('keydown',function(e){if(e.key==='Enter')sendChat($('#r-text').value)});
+    $('#r-new').addEventListener('click',function(){if(busy)return;chat=[];saveChat();renderChat()});
+    renderChat();
+  }
+
+  /* ---------- Einstellungen ---------- */
+  function savePrefs(){try{localStorage.setItem(PF,JSON.stringify(prefs))}catch(e){}}
+  function arm(btn,label,armedLabel,fn){
+    var armed=false,t;
+    function reset(){armed=false;btn.textContent=label;btn.classList.remove('danger')}
+    btn.textContent=label;
+    btn.addEventListener('click',function(){
+      if(!armed){armed=true;btn.textContent=armedLabel;btn.classList.add('danger');t=setTimeout(reset,5000);return}
+      clearTimeout(t);reset();fn();
+    });
+  }
+  async function wipe(coll,pred){
+    var del=S[coll].filter(pred);
+    S[coll]=S[coll].filter(function(x){return !pred(x)});
+    mirror();render();
+    if(db)await Promise.all(del.map(function(x){return db.doc(coll+'/'+x.id).delete().catch(function(){})}));
+    return del.length;
+  }
+  async function copyText(txt,ok){try{await navigator.clipboard.writeText(txt);toast(ok)}catch(e){toast('Kopieren nicht möglich')}}
+  function buildSettings(){
+    $('#p-auto').checked=prefs.autoHide;$('#p-rem').checked=prefs.rem;$('#p-grp').checked=prefs.group;
+    $('#p-grp').addEventListener('change',function(e){prefs.group=e.target.checked;savePrefs();renderShop()});
+    $('#p-auto').addEventListener('change',function(e){prefs.autoHide=e.target.checked;savePrefs()});
+    $('#p-rem').addEventListener('change',function(e){prefs.rem=e.target.checked;savePrefs();renderRem()});
+    $('#lnk').value=location.href.split('#')[0];
+    $('#lnk-copy').addEventListener('click',function(){copyText($('#lnk').value,'Link kopiert')});
+    $('#bk-copy').addEventListener('click',function(){
+      copyText(JSON.stringify({v:1,shopping:S.shopping,todos:S.todos,lists:S.lists}),'Sicherung kopiert');
+    });
+    $('#bk-restore').addEventListener('click',function(){
+      var box=$('#bk-area');box.replaceChildren();
+      var ta=h('textarea',{rows:'4',placeholder:'Sicherung hier einfügen','aria-label':'Sicherung'});
+      var go=h('button',{class:'pri',onclick:function(){
+        try{
+          var d=JSON.parse(ta.value),n=0;
+          ['shopping','todos','lists'].forEach(function(c){
+            (Array.isArray(d[c])?d[c]:[]).slice(0,5000).forEach(function(x){
+              if(x&&typeof x.id==='string'&&x.id.length<40&&(c==='lists'?typeof x.name==='string':typeof x.text==='string')){if(c==='todos'){x.owner=me;if(x.doneBy)x.doneBy=me}else if(x.by)x.by=me;save(c,x);n++}
+            });
+          });
+          box.replaceChildren();toast(n+' Einträge eingelesen');
+        }catch(e){toast('Das ist keine gültige Sicherung')}
+      }},'Einlesen');
+      box.append(ta,go);ta.focus();
+    });
+    arm($('#rs-todo'),'Offene To-dos der aktuellen Liste löschen','Wirklich löschen? Nochmal tippen',async function(){
+      var n=await wipe('todos',function(t){return inList('todos',t)&&!t.done});toast(n+' To-dos gelöscht');
+    });
+    arm($('#rs-shop'),'Aktuelle Einkaufsliste leeren','Wirklich leeren? Nochmal tippen',async function(){
+      var n=await wipe('shopping',function(i){return inList('shopping',i)});toast(n+' Artikel gelöscht');
+    });
+    arm($('#rs-stats'),'Statistik zurücksetzen','Statistik wirklich löschen? Nochmal tippen',async function(){
+      var a=await wipe('shopping',function(i){return i.done||i.archived||i.doneAt});
+      var b=await wipe('todos',function(t){return t.done||t.archived});
+      toast('Statistik zurückgesetzt ('+(a+b)+' Einträge)');
+    });
+    arm($('#rs-all'),'Alles zurücksetzen','Wirklich ALLES löschen? Nochmal tippen',async function(){
+      await wipe('shopping',function(){return true});await wipe('todos',function(){return true});await wipe('lists',function(){return true});
+      cur.shopping=DEF.shopping.id;cur.todos=DEF.todos.id;saveCur();panel.shopping=panel.todos=null;
+      buildPanel('shopping');buildPanel('todos');render();toast('Alles zurückgesetzt');
+    });
+  }
+
+  /* ---------- Start ---------- */
+  loadLocal();buildSettings();buildChat();showView();buildPanel('shopping');buildPanel('todos');render();
+
+  var loadT,unsubs=[],acct=null,pendingName='',KEY='zuhause-apikey-v1';
+  function getKey(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
+  function resolveNames(){S.members.forEach(function(m){if(m.id&&m.name)names[m.id]=m.name})}
+  resolveNames();
+
+  /* Claude-Schnittstelle mit eigenem Schlüssel */
+  async function askClaude(input){
+    var key=getKey(),err;
+    if(!key){err=new Error('nokey');err.code='nokey';throw err}
+    var r;
+    try{
+      r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+        headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:2500,messages:[{role:'user',content:input}]})});
+    }catch(e){err=new Error('offline');err.code='offline';throw err}
+    if(!r.ok){err=new Error('http '+r.status);err.code=r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';throw err}
+    var j=await r.json();
+    return {text:(j.content||[]).filter(function(c){return c.type==='text'}).map(function(c){return c.text}).join('')};
+  }
+  sampleApi=askClaude;sampleChecked=true;
+  function keyInfo(){var k=getKey();$('#key-info').textContent=k?'Schlüssel gespeichert (endet auf …'+k.slice(-4)+').':'Noch kein Schlüssel gespeichert.'}
+
+  /* Konto und Anmeldung */
+  function showAuth(on){$('#auth').hidden=!on;document.body.style.overflow=on?'hidden':''}
+  function announce(name){
+    if(!db||me==='lokal')return;
+    var n=(name||(acct&&acct.name)||(acct&&acct.email&&acct.email.split('@')[0])||'').slice(0,40);
+    save('members',{id:me,name:n,seen:Date.now()});
+  }
+  function renderAcct(){
+    var box=$('#acct-box');box.hidden=!acct;
+    $('#acct-info').textContent=acct?'Angemeldet als '+(names[me]||acct.name||acct.email)+' ('+acct.email+').':
+      (window.ZH_FIREBASE?'Nicht angemeldet.':'Nicht verbunden. Die Daten bleiben nur auf diesem Gerät. Die Einrichtung steht in der Anleitung SETUP.md.');
+    if(acct){$('#acct-uid').value=acct.uid;var nm=$('#acct-name');if(document.activeElement!==nm)nm.value=names[me]||acct.name||''}
+  }
+  function authMsg(e){
+    var c=(e&&e.code)||'';
+    if(/invalid-credential|wrong-password|user-not-found/.test(c))return 'E-Mail oder Passwort stimmt nicht.';
+    if(/email-already-in-use/.test(c))return 'Mit dieser E-Mail gibt es schon ein Konto. Wechsle zu „Anmelden“.';
+    if(/weak-password/.test(c))return 'Das Passwort ist zu kurz (mindestens 6 Zeichen).';
+    if(/invalid-email/.test(c))return 'Die E-Mail-Adresse ist ungültig.';
+    if(/network/.test(c))return 'Keine Verbindung zum Internet.';
+    if(/unauthorized-domain/.test(c))return 'Diese Adresse ist in Firebase nicht freigegeben (siehe SETUP.md, Punkt Autorisierte Domains).';
+    if(/too-many-requests/.test(c))return 'Zu viele Versuche. Warte kurz und versuche es nochmals.';
+    return 'Das hat nicht geklappt ('+c+').';
+  }
+  function sub(coll){
+    unsubs.push(db.collection(coll).onSnapshot(function(snap){
+      S[coll]=snap.docs.map(function(d){return Object.assign({},d.data(),{id:d.id})});
+      if(!gotData){gotData=true;clearTimeout(loadT);setSync('Gemeinsam synchronisiert',true)}
+      resolveNames();mirror();render();renderAcct();
+    },function(e){
+      var denied=e&&e.code==='permission-denied';
+      setSync(denied?'Kein Zugriff':'Nur dieses Gerät');
+      if(denied)toast('Kein Zugriff: Deine Konto-ID fehlt noch in den Firebase-Regeln (siehe SETUP.md).',null,7000);
+    }));
+  }
+  function startSync(){
+    var cfg=window.ZH_FIREBASE,Z=window.ZH_SYNC;
+    if(!cfg||!Z){setSync('Nur dieses Gerät');return}
+    try{Z.init(cfg)}catch(e){setSync('Nur dieses Gerät');return}
+    setSync('Verbinde …');
+    Z.onAuth(function(u){
+      unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];gotData=false;clearTimeout(loadT);
+      if(!u){
+        acct=null;db=null;me='lokal';
+        S.shopping=[];S.todos=[];S.lists=[];S.members=[];mirror();render();renderAcct();
+        showAuth(true);setSync('Nicht angemeldet');return;
+      }
+      acct=u;me=u.uid;db=Z.db;showAuth(false);setSync('Verbinde …');
+      loadT=setTimeout(function(){if(!gotData)setSync('Offline: lokale Ansicht')},10000);
+      sub('shopping');sub('todos');sub('lists');sub('members');
+      announce(pendingName||u.name);renderAcct();render();
+    });
+  }
+  function buildAccount(){
+    var mode='in',Z=function(){return window.ZH_SYNC};
+    function setMode(m){
+      mode=m;
+      document.querySelectorAll('#au-seg button').forEach(function(b){b.classList.toggle('on',b.dataset.m===m)});
+      $('#au-name').hidden=m!=='up';$('#au-go').textContent=m==='up'?'Konto erstellen':'Anmelden';
+      $('#au-pw').setAttribute('autocomplete',m==='up'?'new-password':'current-password');$('#au-msg').textContent='';
+    }
+    document.querySelectorAll('#au-seg button').forEach(function(b){b.addEventListener('click',function(){setMode(b.dataset.m)})});
+    async function go(){
+      var mail=$('#au-mail').value.trim(),pw=$('#au-pw').value,name=$('#au-name').value.trim(),msg=$('#au-msg');
+      if(!mail||!pw){msg.textContent='Bitte E-Mail und Passwort eingeben.';return}
+      if(mode==='up'&&!name){msg.textContent='Bitte gib deinen Namen ein.';return}
+      $('#au-go').disabled=true;msg.textContent='Einen Moment …';
+      try{
+        if(mode==='up'){pendingName=name;await Z().signUp(mail,pw,name);announce(name)}
+        else await Z().signIn(mail,pw);
+        msg.textContent='';$('#au-pw').value='';
+      }catch(e){msg.textContent=authMsg(e)}
+      $('#au-go').disabled=false;
+    }
+    $('#au-go').addEventListener('click',go);
+    $('#au-pw').addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+    $('#au-reset').addEventListener('click',async function(){
+      var mail=$('#au-mail').value.trim(),msg=$('#au-msg');
+      if(!mail){msg.textContent='Gib oben deine E-Mail ein, dann tippe nochmals hier.';return}
+      try{await Z().reset(mail);msg.textContent='Wir haben dir eine E-Mail zum Zurücksetzen geschickt.'}catch(e){msg.textContent=authMsg(e)}
+    });
+    $('#acct-save').addEventListener('click',async function(){
+      var n=$('#acct-name').value.trim();if(!n)return;
+      try{await Z().setName(n)}catch(e){}
+      if(acct)acct.name=n;names[me]=n;announce(n);renderAcct();toast('Name gespeichert');
+    });
+    $('#acct-copy').addEventListener('click',function(){copyText($('#acct-uid').value,'Konto-ID kopiert')});
+    $('#acct-out').addEventListener('click',async function(){try{await Z().signOut()}catch(e){}});
+    $('#key-save').addEventListener('click',function(){
+      var v=$('#apikey').value.trim();
+      if(!v){toast('Bitte einen Schlüssel einfügen');return}
+      try{localStorage.setItem(KEY,v)}catch(e){toast('Konnte nicht gespeichert werden');return}
+      $('#apikey').value='';keyInfo();toast('Schlüssel gespeichert');
+    });
+    var deferred=null;
+    window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('#inst').hidden=false});
+    $('#inst').addEventListener('click',async function(){
+      if(!deferred)return;deferred.prompt();
+      try{await deferred.userChoice}catch(e){}
+      deferred=null;$('#inst').hidden=true;
+    });
+    keyInfo();renderAcct();
+  }
+  buildAccount();
+  startSync();
+})();
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+</script>
+</body>
+</html>
