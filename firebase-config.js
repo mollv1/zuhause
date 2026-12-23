@@ -1,14 +1,8 @@
-// Hier trägst du später deine Firebase-Daten ein (siehe SETUP.md, Schritt 3).
-// Solange hier "null" steht, läuft die App nur lokal auf dem Gerät, ohne Anmeldung.
-window.ZH_FIREBASE = null;
-
-/* So sieht es später aus (deine Werte kopierst du aus Firebase):
 window.ZH_FIREBASE = {
-  apiKey: "AIza...",
-  authDomain: "dein-projekt.firebaseapp.com",
-  projectId: "dein-projekt",
-  storageBucket: "dein-projekt.firebasestorage.app",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:abc123"
+  apiKey: "AIzaSyDPDxSlSycUm-yE0tQI-KQb7XiEHXReHUE",
+  authDomain: "zuhause-e400f.firebaseapp.com",
+  projectId: "zuhause-e400f",
+  storageBucket: "zuhause-e400f.firebasestorage.app",
+  messagingSenderId: "53919523590",
+  appId: "1:53919523590:web:ae5e12599bed2970b37487"
 };
-*/
