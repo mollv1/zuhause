@@ -72,14 +72,11 @@ Die App hat dann ein eigenes Icon, startet im Vollbild und zeigt auch ohne Inter
 
 Hinweis: In einer auf dem Startbildschirm installierten App klappt die Google-Anmeldung vor allem auf dem iPhone nicht immer. Dann melde dich mit E-Mail und Passwort an.
 
-## Rezept-Assistent einrichten (optional)
+## Rezepte aus der Claude-App
 
-1. Gehe auf console.anthropic.com und melde dich an. Das ist ein eigenes Konto, getrennt von deinem Chat-Konto bei Claude.
-2. Lade dort ein kleines Guthaben auf und erstelle unter **API Keys** einen neuen Schlüssel. Die Nutzung wird nach Verbrauch abgerechnet.
-3. Trage den Schlüssel in der App unter **⚙️ → Rezept-Assistent** ein. Er bleibt nur auf diesem Gerät. Deine Frau trägt ihren eigenen Schlüssel ein oder du gibst ihr denselben.
-4. Setze in der Anthropic-Konsole ein monatliches Ausgabenlimit, damit nichts aus dem Ruder läuft.
+Lass dir in der Claude-App ein Rezept geben und bitte um einen Link für die Zuhause-App. Tippe auf den Link: Das Rezept wird im Tab **Rezepte** für euch beide gespeichert. Du klappst es auf, wählst die Zutaten und setzt sie auf die Einkaufsliste. Hast du den Link nur kopiert, füge ihn im Tab Rezepte ins Feld ein.
 
-Wichtig: Ein Schlüssel auf einem Handy ist sicher genug für eine Familie, aber nicht für eine öffentliche App. Gib den Schlüssel niemandem weiter und lösche ihn bei Verdacht sofort in der Konsole.
+Format des Links: `https://DEIN-NAME.github.io/zuhause/#rezept=Titel|Portionen|Zutat:Menge;Zutat:Menge|Schritt~Schritt`
 
 ## Daten aus der alten Claude-Version übernehmen
 
@@ -93,11 +90,3 @@ Wichtig: Ein Schlüssel auf einem Handy ist sicher genug für eine Familie, aber
 - **Push-Nachrichten:** Gibt es in dieser Version nicht. Erinnerungen erscheinen oben in der App, sobald du sie öffnest.
 - **Updates:** Wenn ich dir neue Dateien gebe, lädst du sie im Repository wieder hoch und ersetzt die alten. Danach die App einmal schliessen und neu öffnen.
 - **Passwort vergessen:** Im Anmeldefenster auf „Passwort vergessen?“ tippen, Firebase schickt eine E-Mail.
-
-## Rezept-Assistent mit Google Gemini (kostenlos)
-
-1. Öffne aistudio.google.com/apikey und melde dich mit einem Google-Konto an.
-2. Tippe auf „Create API key“ und kopiere den Schlüssel.
-3. In der App: Einstellungen → Rezept-Assistent → „Google Gemini“ wählen → Schlüssel einfügen → Speichern.
-
-Es gelten Gratis-Limits von Google (pro Minute und pro Tag). Beim kostenlosen Tarif kann Google die Eingaben zur Produktverbesserung nutzen. Alternativ lässt sich Claude mit eigenem Schlüssel wählen (die App nutzt dann das günstige Modell Haiku).

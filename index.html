@@ -191,23 +191,13 @@ li.it.edit{display:block}
 </section>
 
 <section id="v-rezepte">
-  <div class="card" id="r-intro">
-    <b>Was darf es heute sein?</b>
-    <p class="hint" style="margin-top:4px">Frag nach veganen Rezepten und setze die Zutaten mit einem Tipp auf die Einkaufsliste.</p>
-    <div class="chips" id="r-starters"></div>
+  <div class="card">
+    <b>Rezepte</b>
+    <p class="hint" style="margin-top:4px">Lass dir in der Claude-App ein Rezept geben und tippe auf den Link. Es landet hier, für euch beide. Hast du den Link nur kopiert, füge ihn hier ein.</p>
+    <div class="row"><input type="text" id="r-link" placeholder="Link aus Claude einfügen" autocomplete="off"><button id="r-import" class="pri">Übernehmen</button></div>
   </div>
-  <div id="r-log"></div>
-  <div class="card"><div class="row">
-    <input type="text" id="r-text" placeholder="z. B. Linsen-Curry für 4 Personen" autocomplete="off" enterkeyhint="send">
-    <button class="pri" id="r-send" aria-label="Senden">➤</button>
-  </div></div>
-  <div class="row" style="justify-content:space-between"><span class="hint" id="r-note">Antworten der KI können Fehler enthalten. Prüfe Zutaten und Mengen.</span><button class="ghost" id="r-new">Rezepte zurücksetzen</button></div>
-  <div class="card" id="r-hist-card">
-    <b>Frühere Anfragen</b>
-    <div class="chips" id="r-hist" style="margin-top:8px"></div>
-    <p class="hint" id="r-hist-empty" style="margin:6px 0 0">Noch keine Anfragen.</p>
-    <button class="ghost" id="r-hist-clear" style="margin-top:8px">Anfragen löschen</button>
-  </div>
+  <div id="r-list"></div>
+  <p class="hint" id="r-empty">Noch keine Rezepte gespeichert.</p>
 </section>
 
 <section id="v-einstellungen">
@@ -233,23 +223,6 @@ li.it.edit{display:block}
   <div class="card">
     <button class="pri" id="inst" hidden style="width:100%;margin-bottom:8px">Installieren</button>
     <p class="hint" style="margin:0">iPhone: In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Android: In Chrome Menü ⋮ öffnen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p>
-  </div>
-
-  <h2>Rezept-Assistent</h2>
-  <div class="card">
-    <label class="hint" for="prov" style="margin-top:0;display:block">Welche KI soll Rezepte vorschlagen?</label>
-    <select id="prov"><option value="gemini">Google Gemini (kostenlos)</option><option value="claude">Claude (Schlüssel, kostenpflichtig)</option></select>
-    <div id="prov-gemini">
-      <p class="hint">Kostenlos mit einem Google-Konto: Öffne aistudio.google.com/apikey, tippe auf „Create API key“ und kopiere den Schlüssel hierher. Es gelten Gratis-Limits pro Minute und Tag, für euch zwei reicht das normalerweise. Beim kostenlosen Tarif kann Google die Eingaben zur Verbesserung seiner Produkte verwenden. Gib also nichts Persönliches ein.</p>
-      <div class="row"><input type="text" id="gmodel" placeholder="Modell, z. B. gemini-4-hydrogen" autocomplete="off"><button id="gmodel-save">Modell speichern</button></div>
-      <div class="row"><input type="password" id="gkey" placeholder="AQ.… oder AIza…" autocomplete="off"><button id="gkey-save">Speichern</button></div>
-      <p class="hint" id="gkey-info" style="margin-bottom:0"></p>
-    </div>
-    <div id="prov-claude" hidden>
-      <p class="hint">Claude-Schnittstelle mit deinem eigenen API-Schlüssel von console.anthropic.com unter „API Keys“. Abrechnung nach Verbrauch. Der Schlüssel bleibt nur auf diesem Gerät.</p>
-      <div class="row"><input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off"><button id="key-save">Speichern</button></div>
-      <p class="hint" id="key-info" style="margin-bottom:0"></p>
-    </div>
   </div>
 
   <h2>Anzeige</h2>
@@ -334,7 +307,7 @@ li.it.edit{display:block}
   }
   function catOf(t){var i=catIdx(t);return i<0?'Sonstiges':CAT[i][0]}
   function catRank(n){for(var i=0;i<CAT.length;i++)if(CAT[i][0]===n)return i;return 99}
-  var S={shopping:[],todos:[],lists:[],members:[]};
+  var S={shopping:[],todos:[],lists:[],members:[],recipes:[]};
   var db=null,userApi=null,me='lokal',names={},filter='mine',gotData=false,range=30;
   var LS='zuhause-v1',CS='zuhause-cur-v1';
   var cur={shopping:DEF.shopping.id,todos:DEF.todos.id};
@@ -367,7 +340,7 @@ li.it.edit{display:block}
   }
 
   /* ---------- lokaler Zwischenspeicher ---------- */
-  function loadLocal(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shopping=d.shopping||[];S.todos=d.todos||[];S.lists=d.lists||[];S.members=d.members||[]}}catch(e){}
+  function loadLocal(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shopping=d.shopping||[];S.todos=d.todos||[];S.lists=d.lists||[];S.members=d.members||[];S.recipes=d.recipes||[]}}catch(e){}
     try{var c=JSON.parse(localStorage.getItem(CS)||'null');if(c){cur.shopping=c.shopping||cur.shopping;cur.todos=c.todos||cur.todos}}catch(e){}}
   function mirror(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
   function saveCur(){try{localStorage.setItem(CS,JSON.stringify(cur))}catch(e){}}
@@ -848,7 +821,7 @@ li.it.edit{display:block}
   }
 
   /* ---------- Anzeige ---------- */
-  function render(){renderPills('shopping');renderPills('todos');renderShop();renderTodos();renderRem();renderStats()}
+  function render(){renderRecipes();renderPills('shopping');renderPills('todos');renderShop();renderTodos();renderRem();renderStats()}
   function setSync(txt,ok){var s=$('#sync');s.textContent=txt;s.classList.toggle('ok',!!ok);var e=$('#set-sync');if(e)e.textContent=txt}
   function showView(){
     var v=(location.hash||'#einkauf').slice(1);
@@ -879,128 +852,77 @@ li.it.edit{display:block}
   document.querySelectorAll('#st-seg button').forEach(function(b){b.addEventListener('click',function(){range=+b.dataset.r;renderStats()})});
   $('#rem').addEventListener('click',function(){location.hash='#todos'});
 
-  /* ---------- Rezept-Assistent ---------- */
-  var sampleApi=null,sampleChecked=false,chat=[],busy=false,CH='zuhause-chat-v1';
-  try{chat=JSON.parse(localStorage.getItem(CH)||'[]')||[]}catch(e){chat=[]}
-  var HK='zuhause-rhist-v1',hist=[];
-  try{hist=JSON.parse(localStorage.getItem(HK)||'[]')||[]}catch(e){hist=[]}
-  function addHist(t){t=String(t||'').trim();if(!t)return;hist=hist.filter(function(x){return x!==t});hist.unshift(t);hist=hist.slice(0,30);try{localStorage.setItem(HK,JSON.stringify(hist))}catch(e){}renderHist()}
-  function renderHist(){
-    var box=$('#r-hist');if(!box)return;box.replaceChildren();
-    hist.forEach(function(t){var c=h('button',{class:'chip',type:'button'},t);c.addEventListener('click',function(){$('#r-text').value=t;$('#r-text').focus()});box.append(c)});
-    $('#r-hist-empty').hidden=hist.length>0;$('#r-hist-clear').hidden=!hist.length;
-  }
-  function saveChat(){try{localStorage.setItem(CH,JSON.stringify(chat.slice(-30)))}catch(e){}}
-  var INSTR='Du bist der Koch-Assistent in einer Haushalts-App in der Schweiz. Antworte auf Deutsch (Schweizer Schreibweise, kein ß), kurz und freundlich. '
-    +'Alle Rezepte müssen 100 % vegan sein (auch Bouillon, Pasta, Brot und Saucen). Wünscht jemand etwas Nicht-Veganes, schlage eine vegane Variante vor. '
-    +'Schlage pro Antwort höchstens 3 Rezepte vor (bei Rückfragen auch keines). Nutze für Zutaten wenn möglich diese Bezeichnungen: '+CATNAMES.join(', ')+'. '
-    +'Zutatennamen kurz und ohne Mengen (zum Beispiel "Linsen rot"), Mengen gehören in "amount". Setze "pantry":true bei Vorräten, die man meist zuhause hat (Salz, Pfeffer, Öl, Gewürze, Zucker, Mehl, Wasser). '
-    +'Antworte ausschliesslich mit einem JSON-Objekt ohne Markdown in genau dieser Form: {"reply":"Text","recipes":[{"title":"","time":"30 Min","servings":4,"ingredients":[{"name":"","amount":"","pantry":false}],"steps":["",""]}]}';
-  function openNames(){return S.shopping.filter(function(i){return !i.done&&!i.archived&&inList('shopping',i)}).map(function(i){return i.text}).slice(0,40)}
+  /* ---------- Rezepte ---------- */
   function addShopNote(text,note){
     var pq=parseQty(note);
     return pq?addItem(text,pq.qty,pq.unit,null):addItem(text,null,'',note||null);
   }
-  function parseReply(t){
-    var a=t.indexOf('{'),b=t.lastIndexOf('}'),o;
-    try{o=JSON.parse(t.slice(a,b+1))}catch(e){return {reply:t.trim().slice(0,1500),recipes:[]}}
-    var rec=(Array.isArray(o.recipes)?o.recipes:[]).slice(0,3).map(function(r){
-      r=r||{};
-      return {
-        title:String(r.title||'Rezept').slice(0,80),
-        time:r.time?String(r.time).slice(0,30):'',
-        servings:r.servings?String(r.servings).slice(0,10):'',
-        ing:(Array.isArray(r.ingredients)?r.ingredients:[]).slice(0,40).map(function(x){
-          x=x||{};return {name:String(x.name||'').slice(0,60),amount:String(x.amount||'').slice(0,40),pantry:!!x.pantry,on:!x.pantry};
-        }).filter(function(x){return x.name}),
-        steps:(Array.isArray(r.steps)?r.steps:[]).slice(0,20).map(function(s){return String(s).slice(0,400)}),
-        added:false
-      };
-    });
-    return {reply:String(o.reply||'').slice(0,1500),recipes:rec};
+  function parseRecipeText(txt){
+    var p=String(txt||'').split('|');
+    var ings=(p[2]||'').split(';').map(function(x){x=x.trim();if(!x)return null;var i=x.lastIndexOf(':');return i<0?{name:x.slice(0,60),amount:''}:{name:x.slice(0,i).trim().slice(0,60),amount:x.slice(i+1).trim().slice(0,40)}}).filter(function(x){return x&&x.name}).slice(0,40);
+    var steps=(p[3]||'').split('~').map(function(x){return x.trim().slice(0,400)}).filter(Boolean).slice(0,20);
+    var title=(p[0]||'').trim().slice(0,80),sv=parseInt(p[1],10);
+    if(!title||!ings.length)return null;
+    return {title:title,servings:sv>0?sv:0,ing:ings,steps:steps};
   }
-  function recipeCard(r){
-    var card=h('div',{class:'rcp'}),ul=h('ul',null),btn=h('button',{class:'pri',style:'width:100%;margin-top:8px'});
-    card.append(h('b',null,r.title),h('div',{class:'hint'},[r.time,r.servings?r.servings+' Portionen':''].filter(Boolean).join(' · ')));
-    function upd(){
-      var n=r.ing.filter(function(i){return i.on}).length;
-      btn.textContent=r.added?'✓ Zur Einkaufsliste hinzugefügt':'Auswahl zur Einkaufsliste ('+n+')';
-      btn.disabled=!n&&!r.added;
-    }
-    r.ing.forEach(function(i){
-      var c=h('button',{class:'chk',role:'checkbox','aria-checked':String(i.on),'aria-label':i.name},'✓');
-      c.addEventListener('click',function(){i.on=!i.on;c.setAttribute('aria-checked',String(i.on));r.added=false;upd();saveChat()});
-      var meta=[i.amount,i.pantry?'Vorrat':''].filter(Boolean).join(' · ');
-      ul.append(h('li',{class:'it'},c,h('div',{class:'tx'},i.name,meta?h('small',null,meta):null)));
-    });
-    btn.addEventListener('click',function(){
-      var n=0;r.ing.forEach(function(i){if(i.on&&addShopNote(i.name,i.amount))n++});
-      r.added=true;upd();saveChat();toast(n?n+' Artikel zur Einkaufsliste hinzugefügt':'Alles steht schon auf der Liste');
-    });
-    upd();card.append(ul,btn);
-    if(r.steps.length)card.append(h('details',null,h('summary',null,'Zubereitung'),h('ol',{class:'steps'},r.steps.map(function(s){return h('li',null,s)}))));
-    return card;
+  function addRecipe(r){
+    var id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    save('recipes',{id:id,title:r.title,servings:r.servings||0,ing:r.ing,steps:r.steps,ts:Date.now(),by:me});
   }
-  function renderChat(){
-    var log=$('#r-log');log.replaceChildren();
-    $('#r-intro').hidden=chat.length>0;
-    chat.forEach(function(m){
-      var b=h('div',{class:'msg '+m.role},h('div',{class:'bub'},m.text));
-      (m.recipes||[]).forEach(function(r){b.append(recipeCard(r))});
-      log.append(b);
+  function renderRecipes(){
+    var box=$('#r-list');if(!box)return;
+    var open={};box.querySelectorAll('details[open]').forEach(function(d){open[d.dataset.id]=1});
+    var sel={};box.querySelectorAll('details').forEach(function(d){sel[d.dataset.id]=[].map.call(d.querySelectorAll('.chk'),function(c){return c.getAttribute('aria-checked')==='true'})});
+    box.replaceChildren();
+    var list=S.recipes.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+    $('#r-empty').hidden=list.length>0;
+    list.forEach(function(r){
+      var on=sel[r.id]||[],d=h('details',{class:'card rcp','data-id':r.id});
+      if(open[r.id])d.open=true;
+      d.append(h('summary',null,h('b',null,r.title),r.servings?h('span',{class:'hint'},' · '+r.servings+' Portionen'):null));
+      var ul=h('ul',null),btn=h('button',{class:'pri',style:'width:100%;margin-top:8px'});
+      function upd(){var n=ul.querySelectorAll('.chk[aria-checked="true"]').length;btn.textContent='Auswahl zur Einkaufsliste ('+n+')';btn.disabled=!n}
+      (r.ing||[]).forEach(function(i,k){
+        var c=h('button',{class:'chk',role:'checkbox','aria-checked':String(on[k]===undefined?true:on[k]),'aria-label':i.name,type:'button'},'✓');
+        c.addEventListener('click',function(){c.setAttribute('aria-checked',String(c.getAttribute('aria-checked')!=='true'));upd()});
+        ul.append(h('li',{class:'it'},c,h('div',{class:'tx'},i.name,i.amount?h('small',null,i.amount):null)));
+      });
+      btn.addEventListener('click',function(){
+        var n=0;(r.ing||[]).forEach(function(i,k){if(ul.querySelectorAll('.chk')[k].getAttribute('aria-checked')==='true'&&addShopNote(i.name,i.amount))n++});
+        toast(n?n+' Artikel zur Einkaufsliste hinzugefügt':'Alles steht schon auf der Liste');
+      });
+      var del=h('button',{class:'ghost',type:'button',style:'margin-top:8px'},'Rezept löschen'),armed=false;
+      del.addEventListener('click',function(){
+        if(!armed){armed=true;del.textContent='Wirklich löschen? Nochmal tippen';setTimeout(function(){armed=false;del.textContent='Rezept löschen'},3000);return}
+        remove('recipes',r.id);
+      });
+      upd();d.append(ul,btn);
+      if((r.steps||[]).length)d.append(h('details',null,h('summary',null,'Zubereitung'),h('ol',{class:'steps'},r.steps.map(function(x){return h('li',null,x)}))));
+      d.append(del);box.append(d);
     });
-    if(busy)log.append(h('div',{class:'msg assistant'},h('div',{class:'bub'},'Der Assistent überlegt …')));
-    $('#r-send').disabled=busy;
-    if(sampleChecked&&!sampleApi)$('#r-note').textContent='Der Assistent ist hier nicht verfügbar.';
   }
-  function scrollEnd(){try{$('#r-text').scrollIntoView({block:'center'})}catch(e){}}
-  async function sendChat(text){
-    text=(text||'').trim();if(!text||busy)return;
-    if(!sampleApi){toast('Der Assistent ist hier nicht verfügbar');return}
-    text=text.slice(0,500);
-    var hist=chat.slice(-8).map(function(m){
-      return (m.role==='user'?'Nutzer: ':'Assistent: ')+m.text+(m.recipes&&m.recipes.length?' [Rezepte: '+m.recipes.map(function(r){return r.title}).join(', ')+']':'');
-    }).join('\n');
-    var on=openNames();
-    var input=INSTR+'\n\n'+(on.length?'Aktuell auf der Einkaufsliste: '+on.join(', ')+'.\n\n':'')+(hist?'Bisheriger Verlauf:\n'+hist+'\n\n':'')+'Neue Nachricht des Nutzers: '+text;
-    addHist(text);chat.push({role:'user',text:text});busy=true;$('#r-text').value='';renderChat();scrollEnd();
-    try{
-      var res=await sampleApi(input,{cache:false});
-      var p=parseReply((res&&res.text)||'');
-      chat.push({role:'assistant',text:p.reply||'Hier sind meine Vorschläge:',recipes:p.recipes});
-    }catch(e){
-      var code=e&&e.code;
-      chat.push({role:'assistant',text:code==='nokey'?'Trage in den Einstellungen unter „Rezept-Assistent“ einen Schlüssel ein. Für Google Gemini ist er kostenlos.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt'+(e&&e.status?' (Fehler '+e.status+(e.detail?': '+String(e.detail).slice(0,120):'')+')':'')+'. Versuche es nochmals.'});
-    }
-    busy=false;saveChat();renderChat();scrollEnd();
+  function importRecipe(raw){
+    raw=String(raw||'').trim();var i=raw.indexOf('#rezept=');
+    if(i>=0)raw=raw.slice(i+8);else if(raw.indexOf('|')<0)return false;
+    raw=raw.replace(/\+/g,' ');var txt;
+    try{txt=decodeURIComponent(raw)}catch(e){txt=raw}
+    var r=parseRecipeText(txt);
+    if(!r)return false;
+    addRecipe(r);return r.title;
   }
-  function buildChat(){
-    var st=$('#r-starters');
-    ['Was koche ich heute Abend?','Schnelles Mittagessen','Ein Rezept, das zu meiner Einkaufsliste passt','Wochenplan für 2 Personen'].forEach(function(s){
-      st.append(h('button',{class:'chip',onclick:function(){sendChat(s)}},s));
-    });
-    $('#r-send').addEventListener('click',function(){sendChat($('#r-text').value)});
-    $('#r-text').addEventListener('keydown',function(e){if(e.key==='Enter')sendChat($('#r-text').value)});
-    $('#r-new').addEventListener('click',function(){if(busy)return;chat=[];saveChat();renderChat();toast('Rezepte zurückgesetzt')});
-    $('#r-hist-clear').addEventListener('click',function(){hist=[];try{localStorage.removeItem(HK)}catch(e){}renderHist()});
-    renderHist();
-    renderChat();
-    importHash();window.addEventListener('hashchange',importHash);
-  }
-  /* Rezept per Link aus der Claude-App: #rezept=Titel|Portionen|Zutat:Menge;Zutat:Menge|Schritt~Schritt */
   function importHash(){
     var hs=location.hash||'';if(hs.indexOf('#rezept=')!==0)return;
-    var raw=hs.slice(8).replace(/\+/g,' '),txt;
-    try{txt=decodeURIComponent(raw)}catch(e){txt=raw}
-    var p=txt.split('|');
-    var ings=(p[2]||'').split(';').map(function(x){x=x.trim();if(!x)return null;var i=x.lastIndexOf(':');return i<0?{name:x.slice(0,60),amount:'',pantry:false,on:true}:{name:x.slice(0,i).trim().slice(0,60),amount:x.slice(i+1).trim().slice(0,40),pantry:false,on:true}}).filter(Boolean).slice(0,40);
-    var steps=(p[3]||'').split('~').map(function(x){return x.trim()}).filter(Boolean);
-    var title=(p[0]||'').trim();
-    if(title&&ings.length){
-      var rec={title:title.slice(0,80),time:'',servings:parseInt(p[1],10)?String(parseInt(p[1],10)):'',ing:ings,steps:steps.slice(0,20),added:false};
-      chat.push({role:'assistant',text:'Rezept aus Claude:',recipes:[rec]});saveChat();renderChat();addHist(title);
-      location.hash='#rezepte';setTimeout(scrollEnd,50);toast('Rezept übernommen');
-    }else{location.hash='#rezepte';toast('Der Rezept-Link war unvollständig.',null,3500)}
+    var t=importRecipe(hs);
+    location.hash='#rezepte';
+    toast(t?'Rezept „'+t+'“ gespeichert':'Der Rezept-Link war unvollständig.',null,3500);
+  }
+  function buildRecipes(){
+    $('#r-import').addEventListener('click',function(){
+      var v=$('#r-link').value,t=importRecipe(v);
+      if(t){$('#r-link').value='';toast('Rezept „'+t+'“ gespeichert')}else toast('Kein Rezept erkannt. Kopiere den ganzen Link.',null,3500);
+    });
+    renderRecipes();
+    importHash();window.addEventListener('hashchange',importHash);
   }
 
   /* ---------- Einstellungen ---------- */
@@ -1030,7 +952,7 @@ li.it.edit{display:block}
     $('#lnk').value=location.href.split('#')[0];
     $('#lnk-copy').addEventListener('click',function(){copyText($('#lnk').value,'Link kopiert')});
     $('#bk-copy').addEventListener('click',function(){
-      copyText(JSON.stringify({v:1,shopping:S.shopping,todos:S.todos,lists:S.lists}),'Sicherung kopiert');
+      copyText(JSON.stringify({v:1,shopping:S.shopping,todos:S.todos,lists:S.lists,recipes:S.recipes}),'Sicherung kopiert');
     });
     $('#bk-restore').addEventListener('click',function(){
       var box=$('#bk-area');box.replaceChildren();
@@ -1060,92 +982,18 @@ li.it.edit{display:block}
       toast('Statistik zurückgesetzt ('+(a+b)+' Einträge)');
     });
     arm($('#rs-all'),'Alles zurücksetzen','Wirklich ALLES löschen? Nochmal tippen',async function(){
-      await wipe('shopping',function(){return true});await wipe('todos',function(){return true});await wipe('lists',function(){return true});
+      await wipe('shopping',function(){return true});await wipe('todos',function(){return true});await wipe('lists',function(){return true});await wipe('recipes',function(){return true});
       cur.shopping=DEF.shopping.id;cur.todos=DEF.todos.id;saveCur();panel.shopping=panel.todos=null;
       buildPanel('shopping');buildPanel('todos');render();toast('Alles zurückgesetzt');
     });
   }
 
   /* ---------- Start ---------- */
-  loadLocal();fillUnits($('#s-unit'));buildSettings();buildChat();showView();buildPanel('shopping');buildPanel('todos');render();
+  loadLocal();fillUnits($('#s-unit'));buildSettings();buildRecipes();showView();buildPanel('shopping');buildPanel('todos');render();
 
-  var loadT,unsubs=[],acct=null,pendingName='',KEY='zuhause-apikey-v1';
+  var loadT,unsubs=[],acct=null,pendingName='';
   function resolveNames(){S.members.forEach(function(m){if(m.id&&m.name)names[m.id]=m.name})}
   resolveNames();
-
-  var PROV='zuhause-prov-v1',GKEY='zuhause-gkey-v1',GMODEL='gemini-4-hydrogen';
-  function ls(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
-  function getProv(){var p=ls(PROV);if(p)return p;return (!getKey()&&ls(GKEY))?'gemini':(getKey()?'claude':'gemini')}
-  function getKey(){return ls(KEY)}
-  async function askAI(input){return getProv()==='gemini'?askGemini(input):askClaude(input)}
-  var GM='zuhause-gmodel-v1';
-  async function gemCall(model,key,input){
-    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',
-      headers:{'content-type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:4000,responseMimeType:'application/json'}})});
-  }
-  function gemText(j){
-    if(!j)return '';
-    if(typeof j.output_text==='string'&&j.output_text)return j.output_text;
-    var out=[];
-    function walk(x,ok){
-      if(!x||typeof x!=='object')return;
-      if(Array.isArray(x)){x.forEach(function(y){walk(y,ok)});return}
-      var t=String(x.type||'');
-      if(/user/.test(t))return;
-      if(typeof x.text==='string'&&(x.type==='text'||x.type===undefined||/model|output/.test(t)||ok))out.push(x.text);
-      Object.keys(x).forEach(function(k){if(k!=='text')walk(x[k],ok||/model|output/.test(t))});
-    }
-    walk(j.steps||j.outputs||j.candidates||[],false);
-    return out.join('');
-  }
-  async function gemOnce(model,key,input){
-    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',
-      headers:{'content-type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({model:model,input:input})});
-    if(r.ok){var j=await r.json(),t=gemText(j);if(t)return {text:t};var e0=new Error('empty');e0.status=200;e0.detail='leere Antwort';e0.code='http';throw e0}
-    var detail='';try{detail=((await r.json()).error||{}).message||''}catch(e){}
-    var err=new Error('http '+r.status);err.status=r.status;err.detail=detail;
-    err.code=(r.status===400&&/API key/i.test(detail))||r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';
-    throw err;
-  }
-  async function askGemini(input){
-    var key=ls(GKEY),err;
-    if(!key){err=new Error('nokey');err.code='nokey';throw err}
-    var first=ls(GM)||GMODEL,list=[first];
-    ['gemini-3.5-flash','gemini-3.8-flash'].forEach(function(m){if(list.indexOf(m)<0)list.push(m)});
-    var last=null;
-    for(var i=0;i<list.length;i++){
-      for(var tries=0;tries<2;tries++){
-        try{return await gemOnce(list[i],key,input)}
-        catch(e){
-          if(!e.status&&!e.code){err=new Error('offline');err.code='offline';throw err}
-          last=e;
-          if(e.code==='badkey'||e.code==='nokey')throw e;
-          if(e.status===503||e.status===500||e.status===429){await new Promise(function(r){setTimeout(r,1500)});continue}
-          break;
-        }
-      }
-    }
-    throw last;
-  }
-  /* Claude-Schnittstelle mit eigenem Schlüssel */
-  async function askClaude(input){
-    var key=getKey(),err;
-    if(!key){err=new Error('nokey');err.code='nokey';throw err}
-    var r;
-    try{
-      r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
-        headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:2500,messages:[{role:'user',content:input}]})});
-    }catch(e){err=new Error('offline');err.code='offline';throw err}
-    if(!r.ok){err=new Error('http '+r.status);err.code=r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';throw err}
-    var j=await r.json();
-    return {text:(j.content||[]).filter(function(c){return c.type==='text'}).map(function(c){return c.text}).join('')};
-  }
-  sampleApi=askAI;sampleChecked=true;
-  function keyInfo(){var k=getKey(),g=ls(GKEY);$('#key-info').textContent=k?'Schlüssel gespeichert (endet auf …'+k.slice(-4)+').':'Noch kein Schlüssel gespeichert.';$('#gkey-info').textContent=g?'Schlüssel gespeichert (endet auf …'+g.slice(-4)+').':'Noch kein Schlüssel gespeichert.';
-    var p=getProv();$('#prov').value=p;$('#prov-gemini').hidden=p!=='gemini';$('#prov-claude').hidden=p!=='claude'}
 
   /* Konto und Anmeldung */
   function showAuth(on){$('#auth').hidden=!on;document.body.style.overflow=on?'hidden':''}
@@ -1191,12 +1039,12 @@ li.it.edit{display:block}
       unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];gotData=false;clearTimeout(loadT);
       if(!u){
         acct=null;db=null;me='lokal';
-        S.shopping=[];S.todos=[];S.lists=[];S.members=[];mirror();render();renderAcct();
+        S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];mirror();render();renderAcct();
         showAuth(true);setSync('Nicht angemeldet');return;
       }
       acct=u;me=u.uid;db=Z.db;showAuth(false);setSync('Verbinde …');
       loadT=setTimeout(function(){if(!gotData)setSync('Offline: lokale Ansicht')},10000);
-      sub('shopping');sub('todos');sub('lists');sub('members');
+      sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');
       announce(pendingName||u.name);renderAcct();render();
     });
   }
@@ -1243,21 +1091,6 @@ li.it.edit{display:block}
     });
     $('#acct-copy').addEventListener('click',function(){copyText($('#acct-uid').value,'Konto-ID kopiert')});
     $('#acct-out').addEventListener('click',async function(){try{await Z().signOut()}catch(e){}});
-    $('#key-save').addEventListener('click',function(){
-      var v=$('#apikey').value.trim();
-      if(!v){toast('Bitte einen Schlüssel einfügen');return}
-      try{localStorage.setItem(KEY,v)}catch(e){toast('Konnte nicht gespeichert werden');return}
-      $('#apikey').value='';keyInfo();toast('Schlüssel gespeichert');
-    });
-    $('#gkey-save').addEventListener('click',function(){
-      var v=$('#gkey').value.trim();
-      if(!v){toast('Bitte einen Schlüssel einfügen');return}
-      try{localStorage.setItem(GKEY,v);localStorage.setItem(PROV,'gemini')}catch(e){toast('Konnte nicht gespeichert werden');return}
-      $('#gkey').value='';keyInfo();toast('Schlüssel gespeichert');
-    });
-    $('#prov').addEventListener('change',function(){try{localStorage.setItem(PROV,this.value)}catch(e){}keyInfo()});
-    $('#gmodel').value=ls(GM)||'';
-    $('#gmodel-save').addEventListener('click',function(){var v=$('#gmodel').value.trim();try{if(v)localStorage.setItem(GM,v);else localStorage.removeItem(GM)}catch(e){}toast(v?'Modell gespeichert':'Standard-Modell wird genutzt')});
     var deferred=null;
     window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('#inst').hidden=false});
     $('#inst').addEventListener('click',async function(){
@@ -1265,7 +1098,7 @@ li.it.edit{display:block}
       try{await deferred.userChoice}catch(e){}
       deferred=null;$('#inst').hidden=true;
     });
-    keyInfo();renderAcct();
+    renderAcct();
   }
   buildAccount();
   startSync();
