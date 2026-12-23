@@ -926,11 +926,22 @@ li.it.edit{display:block}
     if(!r)return false;
     addRecipe(r);return r.title;
   }
+  var PEND='zuhause-pending-recipe';
+  function syncExpected(){return !!(window.ZH_FIREBASE&&window.ZH_SYNC)}
+  function processPending(){
+    var raw='';try{raw=localStorage.getItem(PEND)||''}catch(e){}
+    if(!raw)return;
+    if(syncExpected()&&!db)return;
+    try{localStorage.removeItem(PEND)}catch(e){}
+    var t=importRecipe(raw);
+    toast(t?'Rezept „'+t+'“ gespeichert':'Der Rezept-Link war unvollständig.',null,3500);
+  }
   function importHash(){
     var hs=location.hash||'';if(hs.indexOf('#rezept=')!==0)return;
-    var t=importRecipe(hs);
+    try{localStorage.setItem(PEND,hs)}catch(e){}
     location.hash='#rezepte';
-    toast(t?'Rezept „'+t+'“ gespeichert':'Der Rezept-Link war unvollständig.',null,3500);
+    if(syncExpected()&&!db){toast('Rezept wird nach der Anmeldung gespeichert.',null,4000);return}
+    processPending();
   }
   function buildRecipes(){
     $('#r-import').addEventListener('click',function(){
@@ -1061,6 +1072,7 @@ li.it.edit{display:block}
       acct=u;me=u.uid;db=Z.db;showAuth(false);setSync('Verbinde …');
       loadT=setTimeout(function(){if(!gotData)setSync('Offline: lokale Ansicht')},10000);
       sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');
+      processPending();
       announce(pendingName||u.name);renderAcct();render();
     });
   }
