@@ -131,9 +131,6 @@ li.it.edit{display:block}
 .ed{display:flex;gap:8px;margin:6px 0;align-items:center;flex-wrap:wrap}
 .ed input[type=text]{flex:1;min-width:0}
 .tx b.q{font-weight:700}
-#r-free{margin:10px 0}
-#r-free summary{padding:10px 12px}
-#r-free textarea{display:block;margin:8px 0}
 </style>
 </head>
 <body>
@@ -204,14 +201,13 @@ li.it.edit{display:block}
     <input type="text" id="r-text" placeholder="z. B. Linsen-Curry für 4 Personen" autocomplete="off" enterkeyhint="send">
     <button class="pri" id="r-send" aria-label="Senden">➤</button>
   </div></div>
-  <div class="row" style="justify-content:space-between"><span class="hint" id="r-note">Antworten der KI können Fehler enthalten. Prüfe Zutaten und Mengen.</span><button class="ghost" id="r-new">Neuer Chat</button></div>
-  <details class="card" id="r-free">
-    <summary><b>Ohne API-Schlüssel: mit kostenlosem Claude</b></summary>
-    <p class="hint" style="margin-top:8px">1. Schreibe oben deinen Wunsch (zum Beispiel „Linsen-Curry“) und tippe auf „In Claude öffnen“.<br>2. Kopiere in Claude die Antwort mit dem Kopieren-Knopf unter der Antwort.<br>3. Füge sie hier ein und tippe auf „Rezepte anzeigen“.</p>
-    <div class="row" style="flex-wrap:wrap"><button id="r-open">In Claude öffnen</button><button id="r-copyp">Auftrag kopieren</button></div>
-    <textarea id="r-paste" rows="3" placeholder="Antwort von Claude hier einfügen"></textarea>
-    <button class="pri" id="r-import" style="width:100%">Rezepte anzeigen</button>
-  </details>
+  <div class="row" style="justify-content:space-between"><span class="hint" id="r-note">Antworten der KI können Fehler enthalten. Prüfe Zutaten und Mengen.</span><button class="ghost" id="r-new">Rezepte zurücksetzen</button></div>
+  <div class="card" id="r-hist-card">
+    <b>Frühere Anfragen</b>
+    <div class="chips" id="r-hist" style="margin-top:8px"></div>
+    <p class="hint" id="r-hist-empty" style="margin:6px 0 0">Noch keine Anfragen.</p>
+    <button class="ghost" id="r-hist-clear" style="margin-top:8px">Anfragen löschen</button>
+  </div>
 </section>
 
 <section id="v-einstellungen">
@@ -885,6 +881,14 @@ li.it.edit{display:block}
   /* ---------- Rezept-Assistent ---------- */
   var sampleApi=null,sampleChecked=false,chat=[],busy=false,CH='zuhause-chat-v1';
   try{chat=JSON.parse(localStorage.getItem(CH)||'[]')||[]}catch(e){chat=[]}
+  var HK='zuhause-rhist-v1',hist=[];
+  try{hist=JSON.parse(localStorage.getItem(HK)||'[]')||[]}catch(e){hist=[]}
+  function addHist(t){t=String(t||'').trim();if(!t)return;hist=hist.filter(function(x){return x!==t});hist.unshift(t);hist=hist.slice(0,30);try{localStorage.setItem(HK,JSON.stringify(hist))}catch(e){}renderHist()}
+  function renderHist(){
+    var box=$('#r-hist');if(!box)return;box.replaceChildren();
+    hist.forEach(function(t){var c=h('button',{class:'chip',type:'button'},t);c.addEventListener('click',function(){$('#r-text').value=t;$('#r-text').focus()});box.append(c)});
+    $('#r-hist-empty').hidden=hist.length>0;$('#r-hist-clear').hidden=!hist.length;
+  }
   function saveChat(){try{localStorage.setItem(CH,JSON.stringify(chat.slice(-30)))}catch(e){}}
   var INSTR='Du bist der Koch-Assistent in einer Haushalts-App in der Schweiz. Antworte auf Deutsch (Schweizer Schreibweise, kein ß), kurz und freundlich. '
     +'Alle Rezepte müssen 100 % vegan sein (auch Bouillon, Pasta, Brot und Saucen). Wünscht jemand etwas Nicht-Veganes, schlage eine vegane Variante vor. '
@@ -958,13 +962,13 @@ li.it.edit{display:block}
     }).join('\n');
     var on=openNames();
     var input=INSTR+'\n\n'+(on.length?'Aktuell auf der Einkaufsliste: '+on.join(', ')+'.\n\n':'')+(hist?'Bisheriger Verlauf:\n'+hist+'\n\n':'')+'Neue Nachricht des Nutzers: '+text;
-    chat.push({role:'user',text:text});busy=true;$('#r-text').value='';renderChat();scrollEnd();
+    addHist(text);chat.push({role:'user',text:text});busy=true;$('#r-text').value='';renderChat();scrollEnd();
     try{
       var res=await sampleApi(input,{cache:false});
       var p=parseReply((res&&res.text)||'');
       chat.push({role:'assistant',text:p.reply||'Hier sind meine Vorschläge:',recipes:p.recipes});
     }catch(e){
-      var code=e&&e.code;if(code==='nokey')$('#r-free').open=true;
+      var code=e&&e.code;
       chat.push({role:'assistant',text:code==='nokey'?'Trage in den Einstellungen unter „Rezept-Assistent“ einen Schlüssel ein. Für Google Gemini ist er kostenlos.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt. Versuche es nochmals.'});
     }
     busy=false;saveChat();renderChat();scrollEnd();
@@ -976,18 +980,9 @@ li.it.edit{display:block}
     });
     $('#r-send').addEventListener('click',function(){sendChat($('#r-text').value)});
     $('#r-text').addEventListener('keydown',function(e){if(e.key==='Enter')sendChat($('#r-text').value)});
-    var FREE='Du bist ein Koch-Assistent für Schweizer Haushalte. Schlage 1 bis 3 vegane Rezepte vor (100 % vegan, auch Bouillon, Pasta und Brot). Antworte auf Deutsch (Schweizer Schreibweise). Gib deine GESAMTE Antwort ausschliesslich als JSON in einem einzigen Codeblock aus, ohne weiteren Text, in genau dieser Form: {"reply":"Text","recipes":[{"title":"","time":"30 Min","servings":4,"ingredients":[{"name":"","amount":"","pantry":false}],"steps":["",""]}]}. Zutatennamen kurz und ohne Mengen (zum Beispiel "Linsen rot"), Mengen mit Einheit in "amount" (zum Beispiel "250 g"). Setze "pantry":true bei Vorräten wie Salz, Öl und Gewürzen.';
-    function freePrompt(){return FREE+'\n\nMein Wunsch: '+($('#r-text').value.trim()||'Was koche ich heute Abend?')}
-    $('#r-free').open=!(getKey()||ls(GKEY));
-    $('#r-open').addEventListener('click',function(){window.open('https://claude.ai/new?q='+encodeURIComponent(freePrompt()),'_blank','noopener')});
-    $('#r-copyp').addEventListener('click',function(){copyText(freePrompt(),'Auftrag kopiert. Füge ihn in Claude ein.')});
-    $('#r-import').addEventListener('click',function(){
-      var p=parseReply($('#r-paste').value||'');
-      if(!p.recipes.length){toast('Keine Rezepte erkannt. Kopiere die ganze Antwort von Claude.',null,3500);return}
-      chat.push({role:'assistant',text:p.reply||'Rezepte aus Claude:',recipes:p.recipes});
-      $('#r-paste').value='';saveChat();renderChat();scrollEnd();
-    });
-    $('#r-new').addEventListener('click',function(){if(busy)return;chat=[];saveChat();renderChat()});
+    $('#r-new').addEventListener('click',function(){if(busy)return;chat=[];saveChat();renderChat();toast('Rezepte zurückgesetzt')});
+    $('#r-hist-clear').addEventListener('click',function(){hist=[];try{localStorage.removeItem(HK)}catch(e){}renderHist()});
+    renderHist();
     renderChat();
   }
 
