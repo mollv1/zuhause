@@ -969,7 +969,7 @@ li.it.edit{display:block}
       chat.push({role:'assistant',text:p.reply||'Hier sind meine Vorschläge:',recipes:p.recipes});
     }catch(e){
       var code=e&&e.code;
-      chat.push({role:'assistant',text:code==='nokey'?'Trage in den Einstellungen unter „Rezept-Assistent“ einen Schlüssel ein. Für Google Gemini ist er kostenlos.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt. Versuche es nochmals.'});
+      chat.push({role:'assistant',text:code==='nokey'?'Trage in den Einstellungen unter „Rezept-Assistent“ einen Schlüssel ein. Für Google Gemini ist er kostenlos.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt'+(e&&e.status?' (Fehler '+e.status+(e.detail?': '+String(e.detail).slice(0,120):'')+')':'')+'. Versuche es nochmals.'});
     }
     busy=false;saveChat();renderChat();scrollEnd();
   }
@@ -1061,15 +1061,40 @@ li.it.edit{display:block}
   function getProv(){var p=ls(PROV);if(p)return p;return (!getKey()&&ls(GKEY))?'gemini':(getKey()?'claude':'gemini')}
   function getKey(){return ls(KEY)}
   async function askAI(input){return getProv()==='gemini'?askGemini(input):askClaude(input)}
+  var GM='zuhause-gmodel-v1';
+  async function gemCall(model,key,input){
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',
+      headers:{'content-type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:4000,responseMimeType:'application/json'}})});
+  }
+  async function gemPick(key){
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});
+    if(!r.ok)return '';
+    var j=await r.json(),best='',bv=-1;
+    (j.models||[]).forEach(function(m){
+      var n=(m.name||'').replace('models/','');
+      if(!/flash/.test(n)||/lite|image|tts|live|audio|preview|exp|thinking/.test(n))return;
+      if((m.supportedGenerationMethods||[]).indexOf('generateContent')<0)return;
+      var v=parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[0,0])[1]);
+      if(v>bv){bv=v;best=n}
+    });
+    return best;
+  }
   async function askGemini(input){
     var key=ls(GKEY),err,r;
     if(!key){err=new Error('nokey');err.code='nokey';throw err}
+    var model=ls(GM)||GMODEL;
     try{
-      r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODEL+':generateContent',{method:'POST',
-        headers:{'content-type':'application/json','x-goog-api-key':key},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:4000,responseMimeType:'application/json'}})});
+      r=await gemCall(model,key,input);
+      if(r.status===404){
+        var alt=await gemPick(key);
+        if(alt){model=alt;try{localStorage.setItem(GM,alt)}catch(e){}r=await gemCall(model,key,input)}
+      }
     }catch(e){err=new Error('offline');err.code='offline';throw err}
-    if(!r.ok){err=new Error('http '+r.status);err.code=r.status===400||r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';throw err}
+    if(!r.ok){
+      var detail='';try{detail=((await r.json()).error||{}).message||''}catch(e){}
+      err=new Error('http '+r.status);err.status=r.status;err.detail=detail;
+      err.code=r.status===400&&/API key/i.test(detail)||r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';throw err}
     var j=await r.json();
     var parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
     return {text:parts.map(function(p){return p.text||''}).join('')};
