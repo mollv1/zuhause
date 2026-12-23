@@ -762,7 +762,23 @@ li.it.edit{display:block}
           info.push(gap<1.5?'fast täglich':'ca. alle '+(gap<10?gap.toFixed(1).replace('.',','):Math.round(gap))+' Tage');
         }
         var dates=r.ts.slice().reverse().slice(0,40).map(function(t){return new Date(t).toLocaleDateString('de-CH',{day:'numeric',month:'numeric',year:'2-digit'})}).join(' · ');
-        var det=h('div',{class:'fd'},dates);det.hidden=!openK[key+r.k];
+        var det=h('div',{class:'fd'},h('div',null,dates));det.hidden=!openK[key+r.k];
+        var coll=key==='s'?'shopping':'todos';
+        function mine(x){return String(x.text||'').toLowerCase()===r.k&&(key==='s'?!!x.doneAt:!!x.done)}
+        var ed=h('div',{class:'row',style:'margin-top:8px'}),inp=h('input',{type:'text',maxlength:'80','aria-label':'Name',autocomplete:'off'});inp.value=r.l;
+        var sv=h('button',{type:'button'},'Umbenennen'),dl=h('button',{class:'ghost',type:'button'},'Löschen'),armD=false;
+        sv.addEventListener('click',function(){
+          var nn=inp.value.trim().slice(0,80);if(!nn||nn===r.l)return;
+          inp.blur();var n=0;
+          S[coll].filter(mine).forEach(function(x){var y=Object.assign({},x);y.text=nn;save(coll,y);n++});
+          toast(n+' Einträge umbenannt');
+        });
+        dl.addEventListener('click',function(){
+          if(!armD){armD=true;dl.textContent='Wirklich löschen?';setTimeout(function(){armD=false;dl.textContent='Löschen'},3000);return}
+          var n=0;S[coll].filter(mine).forEach(function(x){remove(coll,x.id);n++});
+          toast(n+' Einträge aus der Statistik gelöscht');
+        });
+        ed.append(inp,sv,dl);det.append(ed,h('small',{class:'hint'},'Umbenennen fasst gleiche Namen zusammen, zum Beispiel „Gurke“ und „Gurken“.'));
         var head=h('div',{class:'brow',onclick:function(){openK[key+r.k]=!openK[key+r.k];det.hidden=!openK[key+r.k]}},
           h('span',{class:'bl',title:r.l},r.l),h('span',{class:'bt'},bar),h('b',null,String(r.n)));
         box.append(h('div',{class:'frow'},head,h('small',{class:'fi'},info.join(' · ')),det));
