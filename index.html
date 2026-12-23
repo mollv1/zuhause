@@ -204,7 +204,7 @@ li.it.edit{display:block}
     <input type="text" id="r-text" placeholder="z. B. Linsen-Curry für 4 Personen" autocomplete="off" enterkeyhint="send">
     <button class="pri" id="r-send" aria-label="Senden">➤</button>
   </div></div>
-  <div class="row" style="justify-content:space-between"><span class="hint" id="r-note">Antworten von Claude können Fehler enthalten. Prüfe Zutaten und Mengen.</span><button class="ghost" id="r-new">Neuer Chat</button></div>
+  <div class="row" style="justify-content:space-between"><span class="hint" id="r-note">Antworten der KI können Fehler enthalten. Prüfe Zutaten und Mengen.</span><button class="ghost" id="r-new">Neuer Chat</button></div>
   <details class="card" id="r-free">
     <summary><b>Ohne API-Schlüssel: mit kostenlosem Claude</b></summary>
     <p class="hint" style="margin-top:8px">1. Schreibe oben deinen Wunsch (zum Beispiel „Linsen-Curry“) und tippe auf „In Claude öffnen“.<br>2. Kopiere in Claude die Antwort mit dem Kopieren-Knopf unter der Antwort.<br>3. Füge sie hier ein und tippe auf „Rezepte anzeigen“.</p>
@@ -241,9 +241,18 @@ li.it.edit{display:block}
 
   <h2>Rezept-Assistent</h2>
   <div class="card">
-    <p class="hint" style="margin-top:0">Der Assistent nutzt die Claude-Schnittstelle mit deinem eigenen API-Schlüssel. Du erstellst ihn auf console.anthropic.com unter „API Keys“. Die Nutzung wird dort nach Verbrauch abgerechnet. Der Schlüssel bleibt nur auf diesem Gerät gespeichert. Ohne Schlüssel kannst du im Tab „Rezepte“ den Weg über das kostenlose Claude nutzen.</p>
-    <div class="row"><input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off"><button id="key-save">Speichern</button></div>
-    <p class="hint" id="key-info" style="margin-bottom:0"></p>
+    <label class="hint" for="prov" style="margin-top:0;display:block">Welche KI soll Rezepte vorschlagen?</label>
+    <select id="prov"><option value="gemini">Google Gemini (kostenlos)</option><option value="claude">Claude (Schlüssel, kostenpflichtig)</option></select>
+    <div id="prov-gemini">
+      <p class="hint">Kostenlos mit einem Google-Konto: Öffne aistudio.google.com/apikey, tippe auf „Create API key“ und kopiere den Schlüssel hierher. Es gelten Gratis-Limits pro Minute und Tag, für euch zwei reicht das normalerweise. Beim kostenlosen Tarif kann Google die Eingaben zur Verbesserung seiner Produkte verwenden. Gib also nichts Persönliches ein.</p>
+      <div class="row"><input type="password" id="gkey" placeholder="AIza…" autocomplete="off"><button id="gkey-save">Speichern</button></div>
+      <p class="hint" id="gkey-info" style="margin-bottom:0"></p>
+    </div>
+    <div id="prov-claude" hidden>
+      <p class="hint">Claude-Schnittstelle mit deinem eigenen API-Schlüssel von console.anthropic.com unter „API Keys“. Abrechnung nach Verbrauch. Der Schlüssel bleibt nur auf diesem Gerät.</p>
+      <div class="row"><input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off"><button id="key-save">Speichern</button></div>
+      <p class="hint" id="key-info" style="margin-bottom:0"></p>
+    </div>
   </div>
 
   <h2>Anzeige</h2>
@@ -956,7 +965,7 @@ li.it.edit{display:block}
       chat.push({role:'assistant',text:p.reply||'Hier sind meine Vorschläge:',recipes:p.recipes});
     }catch(e){
       var code=e&&e.code;if(code==='nokey')$('#r-free').open=true;
-      chat.push({role:'assistant',text:code==='nokey'?'Ohne API-Schlüssel nutze unten „Ohne API-Schlüssel: mit kostenlosem Claude“ oder trage in den Einstellungen einen Schlüssel ein.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt. Versuche es nochmals.'});
+      chat.push({role:'assistant',text:code==='nokey'?'Trage in den Einstellungen unter „Rezept-Assistent“ einen Schlüssel ein. Für Google Gemini ist er kostenlos.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt. Versuche es nochmals.'});
     }
     busy=false;saveChat();renderChat();scrollEnd();
   }
@@ -969,7 +978,7 @@ li.it.edit{display:block}
     $('#r-text').addEventListener('keydown',function(e){if(e.key==='Enter')sendChat($('#r-text').value)});
     var FREE='Du bist ein Koch-Assistent für Schweizer Haushalte. Schlage 1 bis 3 vegane Rezepte vor (100 % vegan, auch Bouillon, Pasta und Brot). Antworte auf Deutsch (Schweizer Schreibweise). Gib deine GESAMTE Antwort ausschliesslich als JSON in einem einzigen Codeblock aus, ohne weiteren Text, in genau dieser Form: {"reply":"Text","recipes":[{"title":"","time":"30 Min","servings":4,"ingredients":[{"name":"","amount":"","pantry":false}],"steps":["",""]}]}. Zutatennamen kurz und ohne Mengen (zum Beispiel "Linsen rot"), Mengen mit Einheit in "amount" (zum Beispiel "250 g"). Setze "pantry":true bei Vorräten wie Salz, Öl und Gewürzen.';
     function freePrompt(){return FREE+'\n\nMein Wunsch: '+($('#r-text').value.trim()||'Was koche ich heute Abend?')}
-    $('#r-free').open=!getKey();
+    $('#r-free').open=!(getKey()||ls(GKEY));
     $('#r-open').addEventListener('click',function(){window.open('https://claude.ai/new?q='+encodeURIComponent(freePrompt()),'_blank','noopener')});
     $('#r-copyp').addEventListener('click',function(){copyText(freePrompt(),'Auftrag kopiert. Füge ihn in Claude ein.')});
     $('#r-import').addEventListener('click',function(){
@@ -1049,10 +1058,27 @@ li.it.edit{display:block}
   loadLocal();fillUnits($('#s-unit'));buildSettings();buildChat();showView();buildPanel('shopping');buildPanel('todos');render();
 
   var loadT,unsubs=[],acct=null,pendingName='',KEY='zuhause-apikey-v1';
-  function getKey(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
   function resolveNames(){S.members.forEach(function(m){if(m.id&&m.name)names[m.id]=m.name})}
   resolveNames();
 
+  var PROV='zuhause-prov-v1',GKEY='zuhause-gkey-v1',GMODEL='gemini-flash-latest';
+  function ls(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+  function getProv(){var p=ls(PROV);if(p)return p;return (!getKey()&&ls(GKEY))?'gemini':(getKey()?'claude':'gemini')}
+  function getKey(){return ls(KEY)}
+  async function askAI(input){return getProv()==='gemini'?askGemini(input):askClaude(input)}
+  async function askGemini(input){
+    var key=ls(GKEY),err,r;
+    if(!key){err=new Error('nokey');err.code='nokey';throw err}
+    try{
+      r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODEL+':generateContent',{method:'POST',
+        headers:{'content-type':'application/json','x-goog-api-key':key},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:4000,responseMimeType:'application/json'}})});
+    }catch(e){err=new Error('offline');err.code='offline';throw err}
+    if(!r.ok){err=new Error('http '+r.status);err.code=r.status===400||r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';throw err}
+    var j=await r.json();
+    var parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
+    return {text:parts.map(function(p){return p.text||''}).join('')};
+  }
   /* Claude-Schnittstelle mit eigenem Schlüssel */
   async function askClaude(input){
     var key=getKey(),err;
@@ -1061,14 +1087,15 @@ li.it.edit{display:block}
     try{
       r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
         headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:2500,messages:[{role:'user',content:input}]})});
+        body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:2500,messages:[{role:'user',content:input}]})});
     }catch(e){err=new Error('offline');err.code='offline';throw err}
     if(!r.ok){err=new Error('http '+r.status);err.code=r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';throw err}
     var j=await r.json();
     return {text:(j.content||[]).filter(function(c){return c.type==='text'}).map(function(c){return c.text}).join('')};
   }
-  sampleApi=askClaude;sampleChecked=true;
-  function keyInfo(){var k=getKey();$('#key-info').textContent=k?'Schlüssel gespeichert (endet auf …'+k.slice(-4)+').':'Noch kein Schlüssel gespeichert.'}
+  sampleApi=askAI;sampleChecked=true;
+  function keyInfo(){var k=getKey(),g=ls(GKEY);$('#key-info').textContent=k?'Schlüssel gespeichert (endet auf …'+k.slice(-4)+').':'Noch kein Schlüssel gespeichert.';$('#gkey-info').textContent=g?'Schlüssel gespeichert (endet auf …'+g.slice(-4)+').':'Noch kein Schlüssel gespeichert.';
+    var p=getProv();$('#prov').value=p;$('#prov-gemini').hidden=p!=='gemini';$('#prov-claude').hidden=p!=='claude'}
 
   /* Konto und Anmeldung */
   function showAuth(on){$('#auth').hidden=!on;document.body.style.overflow=on?'hidden':''}
@@ -1172,6 +1199,13 @@ li.it.edit{display:block}
       try{localStorage.setItem(KEY,v)}catch(e){toast('Konnte nicht gespeichert werden');return}
       $('#apikey').value='';keyInfo();toast('Schlüssel gespeichert');
     });
+    $('#gkey-save').addEventListener('click',function(){
+      var v=$('#gkey').value.trim();
+      if(!v){toast('Bitte einen Schlüssel einfügen');return}
+      try{localStorage.setItem(GKEY,v);localStorage.setItem(PROV,'gemini')}catch(e){toast('Konnte nicht gespeichert werden');return}
+      $('#gkey').value='';keyInfo();toast('Schlüssel gespeichert');
+    });
+    $('#prov').addEventListener('change',function(){try{localStorage.setItem(PROV,this.value)}catch(e){}keyInfo()});
     var deferred=null;
     window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('#inst').hidden=false});
     $('#inst').addEventListener('click',async function(){

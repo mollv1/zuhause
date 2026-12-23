@@ -97,3 +97,11 @@ Im Tab **Rezepte** gibt es den Bereich „Ohne API-Schlüssel: mit kostenlosem C
 - **Push-Nachrichten:** Gibt es in dieser Version nicht. Erinnerungen erscheinen oben in der App, sobald du sie öffnest.
 - **Updates:** Wenn ich dir neue Dateien gebe, lädst du sie im Repository wieder hoch und ersetzt die alten. Danach die App einmal schliessen und neu öffnen.
 - **Passwort vergessen:** Im Anmeldefenster auf „Passwort vergessen?“ tippen, Firebase schickt eine E-Mail.
+
+## Rezept-Assistent mit Google Gemini (kostenlos)
+
+1. Öffne aistudio.google.com/apikey und melde dich mit einem Google-Konto an.
+2. Tippe auf „Create API key“ und kopiere den Schlüssel.
+3. In der App: Einstellungen → Rezept-Assistent → „Google Gemini“ wählen → Schlüssel einfügen → Speichern.
+
+Es gelten Gratis-Limits von Google (pro Minute und pro Tag). Beim kostenlosen Tarif kann Google die Eingaben zur Produktverbesserung nutzen. Alternativ lässt sich Claude mit eigenem Schlüssel wählen (die App nutzt dann das günstige Modell Haiku).
