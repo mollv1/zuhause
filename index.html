@@ -1083,26 +1083,35 @@ li.it.edit{display:block}
     walk(j.steps||j.outputs||j.candidates||[],false);
     return out.join('');
   }
+  async function gemOnce(model,key,input){
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',
+      headers:{'content-type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({model:model,input:input})});
+    if(r.ok){var j=await r.json(),t=gemText(j);if(t)return {text:t};var e0=new Error('empty');e0.status=200;e0.detail='leere Antwort';e0.code='http';throw e0}
+    var detail='';try{detail=((await r.json()).error||{}).message||''}catch(e){}
+    var err=new Error('http '+r.status);err.status=r.status;err.detail=detail;
+    err.code=(r.status===400&&/API key/i.test(detail))||r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';
+    throw err;
+  }
   async function askGemini(input){
-    var key=ls(GKEY),err,r,j,model=ls(GM)||GMODEL;
+    var key=ls(GKEY),err;
     if(!key){err=new Error('nokey');err.code='nokey';throw err}
-    try{
-      r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',
-        headers:{'content-type':'application/json','x-goog-api-key':key},
-        body:JSON.stringify({model:model,input:input})});
-      if(r.status===404||(r.status===400&&!/API key/i.test(await r.clone().text()))){
-        var r2=await gemCall('gemini-flash-latest',key,input);
-        if(r2.ok){j=await r2.json();var ps=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];return {text:ps.map(function(p){return p.text||''}).join('')}}
+    var first=ls(GM)||GMODEL,list=[first];
+    ['gemini-3.5-flash','gemini-3.8-flash'].forEach(function(m){if(list.indexOf(m)<0)list.push(m)});
+    var last=null;
+    for(var i=0;i<list.length;i++){
+      for(var tries=0;tries<2;tries++){
+        try{return await gemOnce(list[i],key,input)}
+        catch(e){
+          if(!e.status&&!e.code){err=new Error('offline');err.code='offline';throw err}
+          last=e;
+          if(e.code==='badkey'||e.code==='nokey')throw e;
+          if(e.status===503||e.status===500||e.status===429){await new Promise(function(r){setTimeout(r,1500)});continue}
+          break;
+        }
       }
-    }catch(e){err=new Error('offline');err.code='offline';throw err}
-    if(!r.ok){
-      var detail='';try{detail=((await r.json()).error||{}).message||''}catch(e){}
-      err=new Error('http '+r.status);err.status=r.status;err.detail=detail;
-      err.code=r.status===400&&/API key/i.test(detail)||r.status===401||r.status===403?'badkey':r.status===429?'rate_limited':'http';throw err}
-    j=await r.json();
-    var txt=gemText(j);
-    if(!txt){err=new Error('empty');err.code='http';err.status=200;err.detail='leere Antwort';throw err}
-    return {text:txt};
+    }
+    throw last;
   }
   /* Claude-Schnittstelle mit eigenem Schlüssel */
   async function askClaude(input){
