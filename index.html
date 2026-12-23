@@ -985,6 +985,22 @@ li.it.edit{display:block}
     $('#r-hist-clear').addEventListener('click',function(){hist=[];try{localStorage.removeItem(HK)}catch(e){}renderHist()});
     renderHist();
     renderChat();
+    importHash();window.addEventListener('hashchange',importHash);
+  }
+  /* Rezept per Link aus der Claude-App: #rezept=Titel|Portionen|Zutat:Menge;Zutat:Menge|Schritt~Schritt */
+  function importHash(){
+    var hs=location.hash||'';if(hs.indexOf('#rezept=')!==0)return;
+    var raw=hs.slice(8).replace(/\+/g,' '),txt;
+    try{txt=decodeURIComponent(raw)}catch(e){txt=raw}
+    var p=txt.split('|');
+    var ings=(p[2]||'').split(';').map(function(x){x=x.trim();if(!x)return null;var i=x.lastIndexOf(':');return i<0?{name:x.slice(0,60),amount:'',pantry:false,on:true}:{name:x.slice(0,i).trim().slice(0,60),amount:x.slice(i+1).trim().slice(0,40),pantry:false,on:true}}).filter(Boolean).slice(0,40);
+    var steps=(p[3]||'').split('~').map(function(x){return x.trim()}).filter(Boolean);
+    var title=(p[0]||'').trim();
+    if(title&&ings.length){
+      var rec={title:title.slice(0,80),time:'',servings:parseInt(p[1],10)?String(parseInt(p[1],10)):'',ing:ings,steps:steps.slice(0,20),added:false};
+      chat.push({role:'assistant',text:'Rezept aus Claude:',recipes:[rec]});saveChat();renderChat();addHist(title);
+      location.hash='#rezepte';setTimeout(scrollEnd,50);toast('Rezept übernommen');
+    }else{location.hash='#rezepte';toast('Der Rezept-Link war unvollständig.',null,3500)}
   }
 
   /* ---------- Einstellungen ---------- */
