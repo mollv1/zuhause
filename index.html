@@ -31,8 +31,8 @@ section.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:10px 0}
 .row{display:flex;gap:8px;align-items:center}
 .row>*{min-width:0}
-input[type=text],input[type=date],select,input[type=time]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:100%}
-input[type=text]{flex:1;width:100%}
+input[type=text],input[type=search],input[type=date],select,input[type=time]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:100%}
+input[type=text],input[type=search]{flex:1;width:100%}
 button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 @media (prefers-color-scheme:dark){button.pri{color:#0d1a13}}
@@ -195,6 +195,13 @@ li.it.edit{display:block}
     <b>Rezepte</b>
     <p class="hint" style="margin-top:4px">Lass dir in der Claude-App ein Rezept geben und tippe auf den Link. Es landet hier, für euch beide. Hast du den Link nur kopiert, füge ihn hier ein.</p>
     <div class="row"><input type="text" id="r-link" placeholder="Link aus Claude einfügen" autocomplete="off"><button id="r-import" class="pri">Übernehmen</button></div>
+  </div>
+  <div class="card" id="r-tools" hidden>
+    <input type="search" id="r-q" placeholder="Rezepte oder Zutaten suchen …" autocomplete="off" aria-label="Suchen">
+    <div class="row" style="margin-top:8px">
+      <select id="r-by" aria-label="Von"><option value="all">Alle</option><option value="me">Von mir</option><option value="other">Von anderen</option></select>
+      <select id="r-sort" aria-label="Sortierung"><option value="new">Neueste zuerst</option><option value="az">A bis Z</option></select>
+    </div>
   </div>
   <div id="r-list"></div>
   <p class="hint" id="r-empty">Noch keine Rezepte gespeichert.</p>
@@ -890,7 +897,15 @@ li.it.edit{display:block}
     var open={};box.querySelectorAll('details[open]').forEach(function(d){open[d.dataset.id]=1});
     var sel={};box.querySelectorAll('details').forEach(function(d){sel[d.dataset.id]=[].map.call(d.querySelectorAll('.chk'),function(c){return c.getAttribute('aria-checked')==='true'})});
     box.replaceChildren();
-    var list=S.recipes.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+    var all=S.recipes.length,q=($('#r-q').value||'').trim().toLowerCase(),by=$('#r-by').value,so=$('#r-sort').value;
+    $('#r-tools').hidden=all<2&&!q&&by==='all';
+    var list=S.recipes.filter(function(r){
+      if(by==='me'&&r.by!==me)return false;
+      if(by==='other'&&r.by===me)return false;
+      if(!q)return true;
+      return String(r.title||'').toLowerCase().indexOf(q)>=0||(r.ing||[]).some(function(i){return String(i.name||'').toLowerCase().indexOf(q)>=0});
+    }).sort(function(a,b){return so==='az'?String(a.title).localeCompare(String(b.title),'de'):(b.ts||0)-(a.ts||0)});
+    $('#r-empty').textContent=all&&!list.length?'Kein Rezept gefunden.':'Noch keine Rezepte gespeichert.';
     $('#r-empty').hidden=list.length>0;
     list.forEach(function(r){
       var on=sel[r.id]||[],d=h('details',{class:'card rcp','data-id':r.id});
@@ -948,6 +963,7 @@ li.it.edit{display:block}
       var v=$('#r-link').value,t=importRecipe(v);
       if(t){$('#r-link').value='';toast('Rezept „'+t+'“ gespeichert')}else toast('Kein Rezept erkannt. Kopiere den ganzen Link.',null,3500);
     });
+    ['#r-q','#r-by','#r-sort'].forEach(function(id){$(id).addEventListener(id==='#r-q'?'input':'change',renderRecipes)});
     renderRecipes();
     importHash();window.addEventListener('hashchange',importHash);
   }
