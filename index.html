@@ -203,11 +203,9 @@ li.it.edit{display:block}
     <div class="row"><input type="text" id="r-link" placeholder="Link aus Claude einfügen" autocomplete="off"><button id="r-import" class="pri">Übernehmen</button></div>
   </div>
   <div class="card" id="r-tools" hidden>
-    <input type="search" id="r-q" placeholder="Rezepte oder Zutaten suchen …" autocomplete="off" aria-label="Suchen">
-    <div class="row" style="margin-top:8px">
-      <select id="r-by" aria-label="Von"><option value="all">Alle</option><option value="me">Von mir</option><option value="other">Von anderen</option></select>
-      <select id="r-sort" aria-label="Sortierung"><option value="new">Neueste zuerst</option><option value="az">A bis Z</option></select>
-    </div>
+    <input type="search" id="r-q" placeholder="Zutaten, z. B. veganes Hack, Karotte" autocomplete="off" aria-label="Nach Zutaten filtern">
+    <p class="hint" style="margin:6px 0 0">Mehrere Zutaten mit Komma trennen. Es erscheinen nur Rezepte mit allen.</p>
+    <select id="r-sort" aria-label="Sortierung" style="margin-top:8px"><option value="new">Neueste zuerst</option><option value="az">A bis Z</option></select>
   </div>
   <div id="r-list"></div>
   <p class="hint" id="r-empty">Noch keine Rezepte gespeichert.</p>
@@ -899,6 +897,19 @@ li.it.edit{display:block}
     var id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     save('recipes',{id:id,title:r.title,servings:r.servings||0,ing:r.ing,steps:r.steps,ts:Date.now(),by:me});
   }
+  function stem(w){w=w.toLowerCase();return w.length>4?w.replace(/(es|en|er|e|n|s)$/,''):w}
+  function words(t){return String(t||'').toLowerCase().split(/[^a-zäöüéèàß0-9]+/).filter(Boolean)}
+  function wordMatch(qw,iw){
+    var sq=stem(qw),si=stem(iw);
+    return iw.indexOf(sq)===0||(si.length>=3&&sq.indexOf(si)===0);
+  }
+  function textMatches(term,text){
+    var tw=words(term),iw=words(text);
+    return tw.length>0&&tw.every(function(q){return iw.some(function(w){return wordMatch(q,w)})});
+  }
+  function termMatches(term,r){
+    return (r.ing||[]).some(function(i){return textMatches(term,i.name)})||textMatches(term,r.title);
+  }
   var wantSv={};
   function fmtNum(x){
     if(x>=100)return String(Math.round(x));
@@ -921,13 +932,11 @@ li.it.edit{display:block}
     var open={};box.querySelectorAll('details[open]').forEach(function(d){open[d.dataset.id]=1});
     var sel={};box.querySelectorAll('details').forEach(function(d){sel[d.dataset.id]=[].map.call(d.querySelectorAll('.chk'),function(c){return c.getAttribute('aria-checked')==='true'})});
     box.replaceChildren();
-    var all=S.recipes.length,q=($('#r-q').value||'').trim().toLowerCase(),by=$('#r-by').value,so=$('#r-sort').value;
-    $('#r-tools').hidden=all<2&&!q&&by==='all';
+    var all=S.recipes.length,q=($('#r-q').value||'').trim(),so=$('#r-sort').value;
+    $('#r-tools').hidden=all<2&&!q;
+    var terms=q.split(/\s*(?:,|;|\+|\n|\sund\s)\s*/i).map(function(t){return t.trim()}).filter(Boolean);
     var list=S.recipes.filter(function(r){
-      if(by==='me'&&r.by!==me)return false;
-      if(by==='other'&&r.by===me)return false;
-      if(!q)return true;
-      return String(r.title||'').toLowerCase().indexOf(q)>=0||(r.ing||[]).some(function(i){return String(i.name||'').toLowerCase().indexOf(q)>=0});
+      return terms.every(function(t){return termMatches(t,r)});
     }).sort(function(a,b){return so==='az'?String(a.title).localeCompare(String(b.title),'de'):(b.ts||0)-(a.ts||0)});
     $('#r-empty').textContent=all&&!list.length?'Kein Rezept gefunden.':'Noch keine Rezepte gespeichert.';
     $('#r-empty').hidden=list.length>0;
@@ -995,7 +1004,7 @@ li.it.edit{display:block}
       var v=$('#r-link').value,t=importRecipe(v);
       if(t){$('#r-link').value='';toast('Rezept „'+t+'“ gespeichert')}else toast('Kein Rezept erkannt. Kopiere den ganzen Link.',null,3500);
     });
-    ['#r-q','#r-by','#r-sort'].forEach(function(id){$(id).addEventListener(id==='#r-q'?'input':'change',renderRecipes)});
+    ['#r-q','#r-sort'].forEach(function(id){$(id).addEventListener(id==='#r-q'?'input':'change',renderRecipes)});
     renderRecipes();
     importHash();window.addEventListener('hashchange',importHash);
   }
