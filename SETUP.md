@@ -81,6 +81,10 @@ Hinweis: In einer auf dem Startbildschirm installierten App klappt die Google-An
 
 Wichtig: Ein Schlüssel auf einem Handy ist sicher genug für eine Familie, aber nicht für eine öffentliche App. Gib den Schlüssel niemandem weiter und lösche ihn bei Verdacht sofort in der Konsole.
 
+### Ohne API-Schlüssel: mit dem kostenlosen Claude
+
+Im Tab **Rezepte** gibt es den Bereich „Ohne API-Schlüssel: mit kostenlosem Claude“. Du schreibst deinen Wunsch ins Feld, tippst auf **In Claude öffnen**, kopierst in Claude die Antwort und fügst sie in der App ein. Die Zutaten setzt du dann wie gewohnt mit einem Tipp auf die Einkaufsliste. Das funktioniert mit dem kostenlosen Claude-Konto, es gelten aber dessen Nutzungslimits.
+
 ## Daten aus der alten Claude-Version übernehmen
 
 1. Öffne die alte App in Claude, gehe auf **⚙️ → Sicherung kopieren**.

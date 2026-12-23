@@ -127,6 +127,13 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
 #auth .pri{width:100%;margin-top:6px}
 .pm{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+li.it.edit{display:block}
+.ed{display:flex;gap:8px;margin:6px 0;align-items:center;flex-wrap:wrap}
+.ed input[type=text]{flex:1;min-width:0}
+.tx b.q{font-weight:700}
+#r-free{margin:10px 0}
+#r-free summary{padding:10px 12px}
+#r-free textarea{display:block;margin:8px 0}
 </style>
 </head>
 <body>
@@ -142,6 +149,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
       <input type="text" id="s-text" placeholder="Was fehlt? (mehrere mit Komma)" autocomplete="off" enterkeyhint="done">
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
+    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select><span class="hint" style="margin:0">oder direkt tippen: 500 g Linsen</span></div>
     <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0">📚 Vegane Artikel durchsuchen</button>
     <div id="s-catbox" hidden></div>
     <div class="chips" id="s-sug" hidden></div>
@@ -170,7 +178,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
       <label>Wichtigkeit <select id="t-prio"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></label>
     </div>
     <div class="opts">
-      <label>fällig <input type="date" id="t-due"></label>
+      <label>fällig <input type="date" id="t-due"></label><button type="button" class="ghost" id="t-due-x" aria-label="Datum entfernen">✕ Datum entfernen</button>
       <label>wiederholen <select id="t-rep"><option value="">nie</option><option value="d">täglich</option><option value="w">wöchentlich</option><option value="m">monatlich</option></select></label>
     </div>
     <p class="hint" style="margin-bottom:0">Fällige To-dos erscheinen als Erinnerung oben, sobald du die App öffnest.</p>
@@ -197,6 +205,13 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
     <button class="pri" id="r-send" aria-label="Senden">➤</button>
   </div></div>
   <div class="row" style="justify-content:space-between"><span class="hint" id="r-note">Antworten von Claude können Fehler enthalten. Prüfe Zutaten und Mengen.</span><button class="ghost" id="r-new">Neuer Chat</button></div>
+  <details class="card" id="r-free">
+    <summary><b>Ohne API-Schlüssel: mit kostenlosem Claude</b></summary>
+    <p class="hint" style="margin-top:8px">1. Schreibe oben deinen Wunsch (zum Beispiel „Linsen-Curry“) und tippe auf „In Claude öffnen“.<br>2. Kopiere in Claude die Antwort mit dem Kopieren-Knopf unter der Antwort.<br>3. Füge sie hier ein und tippe auf „Rezepte anzeigen“.</p>
+    <div class="row" style="flex-wrap:wrap"><button id="r-open">In Claude öffnen</button><button id="r-copyp">Auftrag kopieren</button></div>
+    <textarea id="r-paste" rows="3" placeholder="Antwort von Claude hier einfügen"></textarea>
+    <button class="pri" id="r-import" style="width:100%">Rezepte anzeigen</button>
+  </details>
 </section>
 
 <section id="v-einstellungen">
@@ -226,7 +241,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
 
   <h2>Rezept-Assistent</h2>
   <div class="card">
-    <p class="hint" style="margin-top:0">Der Assistent nutzt die Claude-Schnittstelle mit deinem eigenen API-Schlüssel. Du erstellst ihn auf console.anthropic.com unter „API Keys“. Die Nutzung wird dort nach Verbrauch abgerechnet. Der Schlüssel bleibt nur auf diesem Gerät gespeichert.</p>
+    <p class="hint" style="margin-top:0">Der Assistent nutzt die Claude-Schnittstelle mit deinem eigenen API-Schlüssel. Du erstellst ihn auf console.anthropic.com unter „API Keys“. Die Nutzung wird dort nach Verbrauch abgerechnet. Der Schlüssel bleibt nur auf diesem Gerät gespeichert. Ohne Schlüssel kannst du im Tab „Rezepte“ den Weg über das kostenlose Claude nutzen.</p>
     <div class="row"><input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off"><button id="key-save">Speichern</button></div>
     <p class="hint" id="key-info" style="margin-bottom:0"></p>
   </div>
@@ -436,12 +451,69 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
   }
 
   /* ---------- Einkauf ---------- */
-  function addShop(str){
-    var parts=str.split(/[\n,;]+/).map(function(s){return s.trim()}).filter(Boolean),L=curList('shopping').id;
+  var editing=null;
+  var UNITS=['g','kg','ml','dl','cl','l','Stk','Pck','Dose','Bund','EL','TL'];
+  var UMAP={g:'g',gr:'g',gramm:'g',kg:'kg',ml:'ml',dl:'dl',cl:'cl',l:'l',liter:'l',stk:'Stk','stück':'Stk',stueck:'Stk',pck:'Pck',pkg:'Pck',packung:'Pck',packungen:'Pck',dose:'Dose',dosen:'Dose',bund:'Bund',el:'EL','esslöffel':'EL',tl:'TL','teelöffel':'TL'};
+  var has=function(o,k){return Object.prototype.hasOwnProperty.call(o,k)};
+  function fillUnits(sel){
+    sel.replaceChildren(h('option',{value:''},'Einheit'));
+    UNITS.forEach(function(u){sel.append(h('option',{value:u},u))});
+  }
+  function parseNum(v){var n=parseFloat(String(v||'').replace(',','.'));return isFinite(n)&&n>0?Math.round(n*100)/100:null}
+  function fmtQty(q,u){if(q==null)return '';return String(q).replace('.',',')+(u?' '+u:'')}
+  function parseQty(str){
+    var m=String(str||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*([a-zA-ZäöüÄÖÜ]*)\.?$/);
+    if(!m)return null;
+    var n=parseNum(m[1]),un=m[2].toLowerCase();
+    if(n==null)return null;
+    if(!un)return {qty:n,unit:''};
+    return has(UMAP,un)?{qty:n,unit:UMAP[un]}:null;
+  }
+  function parseInline(p){
+    var m=p.match(/^(\d+(?:[.,]\d+)?)\s*([a-zA-ZäöüÄÖÜ]*)\.?\s+(.+)$/);
+    if(!m)return {text:p,qty:null,unit:''};
+    var n=parseNum(m[1]),un=m[2].toLowerCase();
+    if(n==null)return {text:p,qty:null,unit:''};
+    if(!un)return {text:m[3].trim(),qty:n,unit:''};
+    if(has(UMAP,un))return {text:m[3].trim(),qty:n,unit:UMAP[un]};
+    return {text:(m[2]+' '+m[3]).trim(),qty:n,unit:''};
+  }
+  function addItem(text,qty,unit,note){
+    var k=text.toLowerCase();
+    var ex=S.shopping.find(function(i){return !i.done&&!i.archived&&inList('shopping',i)&&i.text.toLowerCase()===k});
+    if(ex){
+      if(qty!=null&&ex.qty!=null&&(ex.unit||'')===(unit||'')){save('shopping',Object.assign({},ex,{qty:Math.round((ex.qty+qty)*100)/100}));return true}
+      if(qty!=null&&ex.qty==null){save('shopping',Object.assign({},ex,{qty:qty,unit:unit||''}));return true}
+      return false;
+    }
+    save('shopping',{id:uid(),text:text,qty:qty,unit:unit||'',note:note||null,done:false,by:me,ts:Date.now(),list:curList('shopping').id});
+    return true;
+  }
+  function addShop(str,q,u){
+    var parts=str.split(/[\n,;]+/).map(function(s){return s.trim()}).filter(Boolean);
     parts.forEach(function(p){
-      if(S.shopping.some(function(i){return !i.done&&inList('shopping',i)&&i.text.toLowerCase()===p.toLowerCase()}))return;
-      save('shopping',{id:uid(),text:p,done:false,by:me,ts:Date.now(),list:L});
+      var x=parseInline(p);
+      if(x.qty==null&&parts.length===1&&q!=null){x.qty=q;x.unit=u||''}
+      addItem(x.text,x.qty,x.unit,null);
     });
+  }
+  function editBusy(sel){var a=document.activeElement;return !!(editing&&a&&$(sel).contains(a)&&/INPUT|SELECT/.test(a.tagName))}
+  function editorShop(i){
+    var t=h('input',{type:'text',maxlength:'80','aria-label':'Artikel'});t.value=i.text;
+    var q=h('input',{type:'text',inputmode:'decimal',placeholder:'Menge','aria-label':'Menge',style:'width:96px;flex:none'});q.value=i.qty!=null?String(i.qty).replace('.',','):'';
+    var u=h('select',{'aria-label':'Einheit'});fillUnits(u);u.value=i.unit||'';
+    var n=h('input',{type:'text',maxlength:'60',placeholder:'Notiz (optional)','aria-label':'Notiz'});n.value=i.note||'';
+    function ok(){
+      var tx=t.value.trim();if(!tx)return;
+      var qty=parseNum(q.value);editing=null;
+      save('shopping',Object.assign({},i,{text:tx,qty:qty,unit:qty==null?'':u.value,note:n.value.trim()||null}));
+    }
+    function cancel(){editing=null;renderShop()}
+    [t,q,n].forEach(function(x){x.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')cancel()})});
+    setTimeout(function(){t.focus()},0);
+    return h('li',{class:'it edit'},h('div',{style:'width:100%'},
+      h('div',{class:'ed'},t),h('div',{class:'ed'},q,u),h('div',{class:'ed'},n),
+      h('div',{class:'ed'},h('button',{class:'pri',onclick:ok},'Speichern'),h('button',{onclick:cancel},'Abbrechen'))));
   }
   function curToken(){
     var v=$('#s-text').value,i=Math.max(v.lastIndexOf(','),v.lastIndexOf(';'));
@@ -489,6 +561,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
     box.scrollTop=top;
   }
   function renderShop(){
+    if(editBusy('#s-list'))return;
     var all=S.shopping.filter(function(i){return inList('shopping',i)&&!i.archived});
     var open=all.filter(function(i){return !i.done}).sort(function(a,b){return a.ts-b.ts});
     var done=all.filter(function(i){return i.done}).sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0)});
@@ -505,13 +578,15 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
     seq=seq.concat(done);
     seq.forEach(function(i){
       if(i.hdr){ul.append(h('li',{class:'cathdr'},i.hdr));return}
+      if(editing&&editing.coll==='shopping'&&editing.id===i.id){ul.append(editorShop(i));return}
       ul.append(h('li',{class:'it'+(i.done?' done':'')},
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!i.done),'aria-label':i.text,onclick:function(){
           var nd=!i.done,up=Object.assign({},i,{done:nd,doneAt:nd?Date.now():null});
           if(nd&&prefs.autoHide){up.archived=true;toast('Abgehakt',function(){save('shopping',Object.assign({},i,{done:false,doneAt:null,archived:false}))},4000)}
           save('shopping',up);
         }},'✓'),
-        h('div',{class:'tx'},i.text,i.note?h('small',null,i.note):null),
+        h('div',{class:'tx'},i.qty!=null?h('b',{class:'q'},fmtQty(i.qty,i.unit)+' '):null,i.text,i.note?h('small',null,i.note):null),
+        h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'shopping',id:i.id};renderShop()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('shopping',i.id)}},'✕')));
     });
     $('#s-count').textContent=open.length?open.length+' noch zu kaufen':(done.length?'Alles erledigt 🎉':'');
@@ -568,6 +643,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
   function renderTodos(){
+    if(editBusy('#t-list'))return;
     buildSeg();
     var list=S.todos.filter(function(t){return inList('todos',t)&&!t.archived&&!t.done&&fmatch(t)});
     var open=list.filter(function(t){return !t.done}).sort(function(a,b){return (a.due||'9999').localeCompare(b.due||'9999')||(a.prio-b.prio)||(a.ts-b.ts)});
@@ -583,12 +659,42 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
       return h('li',{class:'it'+(t.done?' done':'')},
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
         h('div',{class:'tx'},t.text,m),
+        h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'todos',id:t.id};renderTodos()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'));
     }
     var ul=$('#t-list');ul.replaceChildren();
     if(!open.length)ul.append(h('li',{class:'empty'},'Nichts offen. Gut gemacht!'));
-    open.forEach(function(t){ul.append(row(t))});
+    open.forEach(function(t){ul.append(editing&&editing.coll==='todos'&&editing.id===t.id?editorTodo(t):row(t))});
     fillFor();renderHH();
+  }
+  function editorTodo(t){
+    var tx=h('input',{type:'text',maxlength:'120','aria-label':'To-do'});tx.value=t.text;
+    var f=h('select',{'aria-label':'Für'});
+    f.append(h('option',{value:'me'},'Mich'));
+    others().forEach(function(id){f.append(h('option',{value:id},names[id]||'Partner:in'))});
+    f.append(h('option',{value:'shared'},'Gemeinsam'));
+    var cur=t.shared?'shared':(t.owner===me?'me':t.owner);
+    if(!Array.prototype.some.call(f.options,function(o){return o.value===cur}))f.append(h('option',{value:cur},names[cur]||'Andere Person'));
+    f.value=cur;
+    var p=h('select',{'aria-label':'Wichtigkeit'},h('option',{value:'1'},'Hoch'),h('option',{value:'2'},'Mittel'),h('option',{value:'3'},'Niedrig'));p.value=String(t.prio||2);
+    var d=h('input',{type:'date','aria-label':'Fällig'});d.value=t.due||'';
+    var dx=h('button',{type:'button',class:'ghost',onclick:function(){d.value=''}},'✕ Datum entfernen');
+    var r=h('select',{'aria-label':'Wiederholen'},h('option',{value:''},'nie wiederholen'),h('option',{value:'d'},'täglich'),h('option',{value:'w'},'wöchentlich'),h('option',{value:'m'},'monatlich'));r.value=t.repeat||'';
+    function ok(){
+      var v=tx.value.trim();if(!v)return;
+      var sel=f.value,owner=sel==='shared'?(t.owner||me):(sel==='me'?me:sel);
+      editing=null;
+      save('todos',Object.assign({},t,{text:v,owner:owner,shared:sel==='shared',prio:+p.value,due:d.value||null,repeat:r.value||null}));
+    }
+    function cancel(){editing=null;renderTodos()}
+    tx.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')cancel()});
+    setTimeout(function(){tx.focus()},0);
+    return h('li',{class:'it edit'},h('div',{style:'width:100%'},
+      h('div',{class:'ed'},tx),
+      h('div',{class:'ed'},h('label',{class:'hint',style:'margin:0'},'für '),f,p),
+      h('div',{class:'ed'},h('label',{class:'hint',style:'margin:0'},'fällig '),d,dx),
+      h('div',{class:'ed'},r),
+      h('div',{class:'ed'},h('button',{class:'pri',onclick:ok},'Speichern'),h('button',{onclick:cancel},'Abbrechen'))));
   }
   function fmatch(t){return filter==='all'||(filter==='mine'?mine(t):(t.owner===filter||!!t.shared))}
   function buildSeg(){
@@ -748,7 +854,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
   window.addEventListener('hashchange',showView);
 
   /* ---------- Ereignisse ---------- */
-  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value);i.value='';updateSug()}});
+  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value);i.value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
   $('#s-text').addEventListener('input',updateSug);
   $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat').textContent=b.hidden?'📚 Vegane Artikel durchsuchen':'📚 Katalog schliessen';buildCat()});
   $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
@@ -762,6 +868,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
     i.value='';
   }
   $('#t-add').addEventListener('click',addTodo);
+  $('#t-due-x').addEventListener('click',function(){$('#t-due').value=''});
   $('#t-text').addEventListener('keydown',function(e){if(e.key==='Enter')addTodo()});
   document.querySelectorAll('#st-seg button').forEach(function(b){b.addEventListener('click',function(){range=+b.dataset.r;renderStats()})});
   $('#rem').addEventListener('click',function(){location.hash='#todos'});
@@ -777,10 +884,8 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
     +'Antworte ausschliesslich mit einem JSON-Objekt ohne Markdown in genau dieser Form: {"reply":"Text","recipes":[{"title":"","time":"30 Min","servings":4,"ingredients":[{"name":"","amount":"","pantry":false}],"steps":["",""]}]}';
   function openNames(){return S.shopping.filter(function(i){return !i.done&&!i.archived&&inList('shopping',i)}).map(function(i){return i.text}).slice(0,40)}
   function addShopNote(text,note){
-    var k=text.toLowerCase();
-    if(S.shopping.some(function(i){return !i.done&&!i.archived&&inList('shopping',i)&&i.text.toLowerCase()===k}))return false;
-    save('shopping',{id:uid(),text:text,note:note||null,done:false,by:me,ts:Date.now(),list:curList('shopping').id});
-    return true;
+    var pq=parseQty(note);
+    return pq?addItem(text,pq.qty,pq.unit,null):addItem(text,null,'',note||null);
   }
   function parseReply(t){
     var a=t.indexOf('{'),b=t.lastIndexOf('}'),o;
@@ -850,8 +955,8 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
       var p=parseReply((res&&res.text)||'');
       chat.push({role:'assistant',text:p.reply||'Hier sind meine Vorschläge:',recipes:p.recipes});
     }catch(e){
-      var code=e&&e.code;
-      chat.push({role:'assistant',text:code==='nokey'?'Trage zuerst in den Einstellungen deinen API-Schlüssel ein.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt. Versuche es nochmals.'});
+      var code=e&&e.code;if(code==='nokey')$('#r-free').open=true;
+      chat.push({role:'assistant',text:code==='nokey'?'Ohne API-Schlüssel nutze unten „Ohne API-Schlüssel: mit kostenlosem Claude“ oder trage in den Einstellungen einen Schlüssel ein.':code==='badkey'?'Der API-Schlüssel wird nicht akzeptiert. Prüfe ihn in den Einstellungen.':code==='rate_limited'?'Gerade zu viele Anfragen. Versuche es in einer Minute wieder.':code==='offline'?'Keine Verbindung. Der Assistent braucht Internet.':'Das hat nicht geklappt. Versuche es nochmals.'});
     }
     busy=false;saveChat();renderChat();scrollEnd();
   }
@@ -862,6 +967,17 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
     });
     $('#r-send').addEventListener('click',function(){sendChat($('#r-text').value)});
     $('#r-text').addEventListener('keydown',function(e){if(e.key==='Enter')sendChat($('#r-text').value)});
+    var FREE='Du bist ein Koch-Assistent für Schweizer Haushalte. Schlage 1 bis 3 vegane Rezepte vor (100 % vegan, auch Bouillon, Pasta und Brot). Antworte auf Deutsch (Schweizer Schreibweise). Gib deine GESAMTE Antwort ausschliesslich als JSON in einem einzigen Codeblock aus, ohne weiteren Text, in genau dieser Form: {"reply":"Text","recipes":[{"title":"","time":"30 Min","servings":4,"ingredients":[{"name":"","amount":"","pantry":false}],"steps":["",""]}]}. Zutatennamen kurz und ohne Mengen (zum Beispiel "Linsen rot"), Mengen mit Einheit in "amount" (zum Beispiel "250 g"). Setze "pantry":true bei Vorräten wie Salz, Öl und Gewürzen.';
+    function freePrompt(){return FREE+'\n\nMein Wunsch: '+($('#r-text').value.trim()||'Was koche ich heute Abend?')}
+    $('#r-free').open=!getKey();
+    $('#r-open').addEventListener('click',function(){window.open('https://claude.ai/new?q='+encodeURIComponent(freePrompt()),'_blank','noopener')});
+    $('#r-copyp').addEventListener('click',function(){copyText(freePrompt(),'Auftrag kopiert. Füge ihn in Claude ein.')});
+    $('#r-import').addEventListener('click',function(){
+      var p=parseReply($('#r-paste').value||'');
+      if(!p.recipes.length){toast('Keine Rezepte erkannt. Kopiere die ganze Antwort von Claude.',null,3500);return}
+      chat.push({role:'assistant',text:p.reply||'Rezepte aus Claude:',recipes:p.recipes});
+      $('#r-paste').value='';saveChat();renderChat();scrollEnd();
+    });
     $('#r-new').addEventListener('click',function(){if(busy)return;chat=[];saveChat();renderChat()});
     renderChat();
   }
@@ -930,7 +1046,7 @@ input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:1
   }
 
   /* ---------- Start ---------- */
-  loadLocal();buildSettings();buildChat();showView();buildPanel('shopping');buildPanel('todos');render();
+  loadLocal();fillUnits($('#s-unit'));buildSettings();buildChat();showView();buildPanel('shopping');buildPanel('todos');render();
 
   var loadT,unsubs=[],acct=null,pendingName='',KEY='zuhause-apikey-v1';
   function getKey(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
