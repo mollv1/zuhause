@@ -720,7 +720,7 @@ li.it.edit{display:block}
     });
     box.append(h('p',{class:'hint',style:'margin-bottom:0'},oth.length
       ?'Gemeinsame To-dos sehen und erledigen alle. Oben wählst du, wessen To-dos du siehst. Mit „für“ beim Anlegen weist du eine Aufgabe einer Person zu.'
-      :'Noch niemand sonst. Gib die App über „Teilen“ in Claude mit Schreibrechten frei. Sobald die Person sie öffnet, erscheint sie hier.'));
+      :'Noch niemand sonst. Schicke den Link der App (Einstellungen → Teilen). Sobald sich die Person anmeldet, erscheint sie hier.'));
   }
   function renderRem(){
     var today=todayS();
@@ -949,7 +949,7 @@ li.it.edit{display:block}
       (m.recipes||[]).forEach(function(r){b.append(recipeCard(r))});
       log.append(b);
     });
-    if(busy)log.append(h('div',{class:'msg assistant'},h('div',{class:'bub'},'Claude überlegt …')));
+    if(busy)log.append(h('div',{class:'msg assistant'},h('div',{class:'bub'},'Der Assistent überlegt …')));
     $('#r-send').disabled=busy;
     if(sampleChecked&&!sampleApi)$('#r-note').textContent='Der Assistent ist hier nicht verfügbar.';
   }
