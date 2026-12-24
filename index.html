@@ -242,7 +242,7 @@ details.rcp li.it{padding:9px 2px}
   </div>
   <div class="card"><ul id="s-list"></ul></div>
   <div class="row" style="justify-content:space-between">
-    <span class="hint" id="s-count"></span>
+    <span></span>
     <button class="ghost" id="s-clear">Erledigte ausblenden</button>
   </div>
 </section>
@@ -661,7 +661,6 @@ details.rcp li.it{padding:9px 2px}
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'shopping',id:i.id};renderShop()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('shopping',i.id)}},'✕')));
     });
-    $('#s-count').textContent=open.length?open.length+' noch zu kaufen':(done.length?'Alles erledigt 🎉':'');
     $('#s-clear').hidden=!done.length;
     /* zuletzt gekauft: aus allen Listen, nach letztem Kauf */
     var have=new Set(open.map(function(i){return i.text.toLowerCase()}));
