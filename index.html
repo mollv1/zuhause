@@ -266,7 +266,6 @@ details.rcp li.it{padding:9px 2px}
   </div>
   <div class="seg" id="t-seg"></div>
   <div class="card"><ul id="t-list"></ul></div>
-  <div class="card" id="hh"></div>
 </section>
 
 <section id="v-statistik">
@@ -285,7 +284,6 @@ details.rcp li.it{padding:9px 2px}
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><b>Rezepte</b><button id="r-new" class="pri" type="button">+ Eigenes Rezept</button></div>
-    <p class="hint" style="margin-top:4px">Lass dir in der Claude-App ein Rezept geben und tippe auf den Link. Es landet hier, für euch beide. Hast du den Link nur kopiert, füge ihn hier ein.</p>
     <div class="row"><input type="text" id="r-link" placeholder="Link aus Claude einfügen" autocomplete="off"><button id="r-import" class="pri">Übernehmen</button></div>
   </div>
   <div class="card" id="r-tools" hidden>
@@ -781,7 +779,7 @@ details.rcp li.it{padding:9px 2px}
     opts.forEach(function(o){box.append(h('button',{class:o[0]===filter?'on':'',onclick:function(){filter=o[0];renderTodos()}},o[1]))});
   }
   function renderHH(){
-    var box=$('#hh');box.replaceChildren(h('h3',null,'Haushalt'));
+    var box=$('#hh');if(!box)return;box.replaceChildren(h('h3',null,'Haushalt'));
     var oth=others();
     [me].concat(oth).forEach(function(id){
       var n=S.todos.filter(function(t){return !t.done&&!t.archived&&(t.owner===id||t.shared)}).length;
