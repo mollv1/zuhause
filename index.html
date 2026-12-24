@@ -207,6 +207,12 @@ details.rcp li.it{padding:9px 2px}
 #auth{background:var(--hdr)}
 .auth-card h2{font-family:Georgia,"Times New Roman",serif;color:var(--goldink)!important}
 #rem{border-left:4px solid var(--warn)}
+/* Symbole in Auswahlfeldern */
+.sel{position:relative;flex:1 1 0;min-width:0;display:block}
+.opts .sel select,.sel select{width:100%;padding-left:34px}
+.sel svg{position:absolute;left:10px;top:50%;width:18px;height:18px;margin-top:-9px;stroke:var(--acc);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+:root[data-theme=dark] .sel svg{stroke:var(--gold)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sel svg{stroke:var(--gold)}}
 /* kompaktere Optionen */
 .opts{gap:6px;flex-wrap:nowrap;margin-top:6px}
 .opts select,.opts input[type=date]{font-size:14px;padding:8px 8px;min-width:0}
@@ -256,12 +262,12 @@ details.rcp li.it{padding:9px 2px}
       <button class="pri" id="t-add" aria-label="Hinzufügen">+</button>
     </div>
     <div class="opts">
-      <select id="t-for" aria-label="Für"><option value="me">Für mich</option><option value="shared">Gemeinsam</option></select>
-      <select id="t-prio" aria-label="Wichtigkeit"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select>
+      <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg><select id="t-for" aria-label="Für"><option value="me">Für mich</option><option value="shared">Gemeinsam</option></select></span>
+      <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 4 2.5 4H6"/></svg><select id="t-prio" aria-label="Wichtigkeit"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></span>
     </div>
     <div class="opts">
       <input type="date" id="t-due" aria-label="Fällig"><button type="button" class="ghost" id="t-due-x" aria-label="Datum entfernen">✕</button>
-      <select id="t-rep" aria-label="Wiederholen"><option value="">Einmalig</option><option value="d">Täglich</option><option value="w">Wöchentlich</option><option value="m">Monatlich</option></select>
+      <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1"/></svg><select id="t-rep" aria-label="Wiederholen"><option value="">Einmalig</option><option value="d">Täglich</option><option value="w">Wöchentlich</option><option value="m">Monatlich</option></select></span>
     </div>
   </div>
   <div class="seg" id="t-seg"></div>
