@@ -207,6 +207,12 @@ details.rcp li.it{padding:9px 2px}
 #auth{background:var(--hdr)}
 .auth-card h2{font-family:Georgia,"Times New Roman",serif;color:var(--goldink)!important}
 #rem{border-left:4px solid var(--warn)}
+/* kompaktere Optionen */
+.opts{gap:6px;flex-wrap:nowrap;margin-top:6px}
+.opts select,.opts input[type=date]{font-size:14px;padding:8px 8px;min-width:0}
+.opts input[type=date]{width:128px;flex:none}
+.opts select{flex:1 1 0}
+#s-qty{width:84px!important}
 /* kompaktere Vorschläge */
 #s-chips,#s-sug{gap:4px}
 #s-chips .chip,#s-sug .chip{font-size:12.5px;padding:3px 9px}
@@ -222,15 +228,15 @@ details.rcp li.it{padding:9px 2px}
   <div class="pm" id="s-pm" hidden></div>
   <div class="card">
     <div class="row">
-      <input type="text" id="s-text" placeholder="Was fehlt? (mehrere mit Komma)" autocomplete="off" enterkeyhint="done">
+      <input type="text" id="s-text" placeholder="Was fehlt?" autocomplete="off" enterkeyhint="done">
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
-    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select><span class="hint" style="margin:0;font-size:12px">oder: 500 g Linsen</span></div>
-    <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0">📚 Vegane Artikel durchsuchen</button>
+    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select></div>
+    <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0">Katalog</button>
     <div id="s-catbox" hidden></div>
     <div class="chips" id="s-sug" hidden></div>
     <div id="s-rec">
-      <div id="s-rec-h" class="hint" style="margin:8px 0 0;font-size:12px">Zuletzt gekauft</div>
+      <div id="s-rec-h" hidden></div>
       <div class="chips" id="s-chips" style="margin-top:4px"></div>
     </div>
   </div>
@@ -250,14 +256,13 @@ details.rcp li.it{padding:9px 2px}
       <button class="pri" id="t-add" aria-label="Hinzufügen">+</button>
     </div>
     <div class="opts">
-      <label>für <select id="t-for"><option value="me">Mich</option><option value="shared">Gemeinsam</option></select></label>
-      <label>Wichtigkeit <select id="t-prio"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></label>
+      <select id="t-for" aria-label="Für"><option value="me">Für mich</option><option value="shared">Gemeinsam</option></select>
+      <select id="t-prio" aria-label="Wichtigkeit"><option value="1">Prio hoch</option><option value="2" selected>Prio mittel</option><option value="3">Prio niedrig</option></select>
     </div>
     <div class="opts">
-      <label>fällig <input type="date" id="t-due"></label><button type="button" class="ghost" id="t-due-x" aria-label="Datum entfernen">✕ Datum entfernen</button>
-      <label>wiederholen <select id="t-rep"><option value="">nie</option><option value="d">täglich</option><option value="w">wöchentlich</option><option value="m">monatlich</option></select></label>
+      <input type="date" id="t-due" aria-label="Fällig"><button type="button" class="ghost" id="t-due-x" aria-label="Datum entfernen">✕</button>
+      <select id="t-rep" aria-label="Wiederholen"><option value="">Einmalig</option><option value="d">Täglich</option><option value="w">Wöchentlich</option><option value="m">Monatlich</option></select>
     </div>
-    <p class="hint" style="margin-bottom:0">Fällige To-dos erscheinen als Erinnerung oben, sobald du die App öffnest.</p>
   </div>
   <div class="seg" id="t-seg"></div>
   <div class="card"><ul id="t-list"></ul></div>
@@ -709,8 +714,8 @@ details.rcp li.it{padding:9px 2px}
   function fillFor(){
     var sel=$('#t-for'),ids=others(),key=ids.join('|')+'|'+JSON.stringify(ids.map(function(i){return names[i]||''}));
     if(sel.dataset.key===key)return;
-    var v=sel.value;sel.dataset.key=key;sel.replaceChildren(h('option',{value:'me'},'Mich'));
-    ids.forEach(function(id){sel.append(h('option',{value:id},names[id]||'Partner:in'))});
+    var v=sel.value;sel.dataset.key=key;sel.replaceChildren(h('option',{value:'me'},'Für mich'));
+    ids.forEach(function(id){sel.append(h('option',{value:id},'Für '+(names[id]||'Partner:in')))});
     sel.append(h('option',{value:'shared'},'Gemeinsam'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
@@ -723,14 +728,14 @@ details.rcp li.it{padding:9px 2px}
     function row(t){
       var meta=[];
       if(t.due&&!t.done){var late=t.due<today;meta.push(h('span',{class:late?'late':''},(late?'überfällig · ':'fällig ')+dueLabel(t.due)))}
-      meta.push(PRIO[t.prio]||'Mittel');
-      meta.push(t.shared?'gemeinsam':who(t.owner));
+      if(t.prio!==2)meta.push(PRIO[t.prio]||'Mittel');
+      if(t.shared)meta.push('gemeinsam');else if(t.owner!==me)meta.push(who(t.owner));
       if(t.repeat)meta.push('↻ '+REP[t.repeat]);
       var m=h('small',null);
       meta.forEach(function(x,i){if(i)m.append(' · ');m.append(x)});
       return h('li',{class:'it'+(t.done?' done':'')},
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
-        h('div',{class:'tx'},t.text,m),
+        h('div',{class:'tx'},t.text,meta.length?m:null),
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'todos',id:t.id};renderTodos()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'));
     }
@@ -786,7 +791,7 @@ details.rcp li.it{padding:9px 2px}
     });
     box.append(h('p',{class:'hint',style:'margin-bottom:0'},oth.length
       ?'Gemeinsame To-dos sehen und erledigen alle. Oben wählst du, wessen To-dos du siehst. Mit „für“ beim Anlegen weist du eine Aufgabe einer Person zu.'
-      :'Noch niemand sonst. Schicke den Link der App (Einstellungen → Teilen). Sobald sich die Person anmeldet, erscheint sie hier.'));
+      :'Noch niemand sonst. Link teilen: Einstellungen → Teilen.'));
   }
   function renderRem(){
     var today=todayS();
@@ -951,7 +956,7 @@ details.rcp li.it{padding:9px 2px}
   /* ---------- Ereignisse ---------- */
   $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value);i.value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
   $('#s-text').addEventListener('input',updateSug);
-  $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat').textContent=b.hidden?'📚 Vegane Artikel durchsuchen':'📚 Katalog schliessen';buildCat()});
+  $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat').textContent=b.hidden?'Katalog':'Schliessen';buildCat()});
   $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
   $('#s-clear').addEventListener('click',function(){
     S.shopping.filter(function(i){return i.done&&!i.archived&&inList('shopping',i)}).forEach(function(i){save('shopping',Object.assign({},i,{archived:true}))});
