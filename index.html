@@ -278,8 +278,8 @@ details.rcp li.it{padding:9px 2px}
   <div class="card" id="r-form" hidden>
     <b id="rf-head">Eigenes Rezept</b>
     <input type="text" id="rf-title" maxlength="80" placeholder="Name des Rezepts" autocomplete="off" aria-label="Name" style="margin-top:8px">
-    <input type="text" id="rf-serv" inputmode="numeric" maxlength="2" placeholder="Portionen (z. B. 4)" autocomplete="off" aria-label="Portionen" style="margin-top:8px">
-    <textarea id="rf-ing" rows="6" placeholder="Zutaten, eine pro Zeile:&#10;200 g Rote Linsen&#10;400 ml Kokosmilch&#10;1 Zwiebel" aria-label="Zutaten" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
+    <input type="text" id="rf-serv" inputmode="numeric" maxlength="2" placeholder="Portionen" autocomplete="off" aria-label="Portionen" style="margin-top:8px">
+    <textarea id="rf-ing" rows="6" placeholder="Zutaten, eine pro Zeile" aria-label="Zutaten" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
     <textarea id="rf-steps" rows="5" placeholder="Zubereitung, ein Schritt pro Zeile (optional)" aria-label="Zubereitung" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
     <div class="row" style="margin-top:8px"><button id="rf-save" class="pri">Speichern</button><button id="rf-cancel" class="ghost" type="button">Abbrechen</button></div>
   </div>
@@ -289,8 +289,8 @@ details.rcp li.it{padding:9px 2px}
     <div class="row"><input type="text" id="r-link" placeholder="Link aus Claude einfügen" autocomplete="off"><button id="r-import" class="pri">Übernehmen</button></div>
   </div>
   <div class="card" id="r-tools" hidden>
-    <input type="search" id="r-q" placeholder="Zutaten, z. B. veganes Hack, Karotte" autocomplete="off" aria-label="Nach Zutaten filtern">
-    <p class="hint" style="margin:6px 0 0">Mehrere Zutaten mit Komma trennen. Es erscheinen nur Rezepte mit allen.</p>
+    <input type="search" id="r-q" placeholder="Nach Zutaten filtern" autocomplete="off" aria-label="Nach Zutaten filtern">
+    <p class="hint" style="margin:6px 0 0">Mehrere Zutaten mit Komma trennen.</p>
     <select id="r-sort" aria-label="Sortierung" style="margin-top:8px"><option value="new">Neueste zuerst</option><option value="az">A bis Z</option></select>
   </div>
   <div id="r-list"></div>
@@ -334,7 +334,7 @@ details.rcp li.it{padding:9px 2px}
   <div class="card">
     <div class="row"><button id="bk-copy">Sicherung kopieren</button><button id="bk-restore">Sicherung einlesen</button></div>
     <div id="bk-area"></div>
-    <p class="hint" style="margin-bottom:0">Die Sicherung ist ein Text mit allen Listen, To-dos und Artikeln. Speichere ihn zum Beispiel in einer Notiz. Beim Einlesen werden die Daten zu den vorhandenen hinzugefügt.</p>
+    <p class="hint" style="margin-bottom:0">Die Sicherung ist ein Text mit allen Listen, To-dos und Artikeln. Speichere ihn in einer Notiz. Beim Einlesen werden die Daten zu den vorhandenen hinzugefügt.</p>
   </div>
 
   <h2>Zurücksetzen</h2>
@@ -876,7 +876,7 @@ details.rcp li.it{padding:9px 2px}
           var n=0;S[coll].filter(mine).forEach(function(x){remove(coll,x.id);n++});
           toast(n+' Einträge aus der Statistik gelöscht');
         });
-        ed.append(inp,sv,dl);det.append(ed,h('small',{class:'hint'},'Umbenennen fasst gleiche Namen zusammen, zum Beispiel „Gurke“ und „Gurken“.'));
+        ed.append(inp,sv,dl);det.append(ed,h('small',{class:'hint'},'Gleiche Namen werden zusammengefasst.'));
         var head=h('div',{class:'brow',onclick:function(){openK[key+r.k]=!openK[key+r.k];det.hidden=!openK[key+r.k]}},
           h('span',{class:'bl',title:r.l},r.l),h('span',{class:'bt'},bar),h('b',null,String(r.n)));
         box.append(h('div',{class:'frow'},head,h('small',{class:'fi'},info.join(' · ')),det));
