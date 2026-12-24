@@ -1081,10 +1081,10 @@ details.rcp li.it{padding:9px 2px}
     $('#rf-serv').value=r&&r.servings?r.servings:'';
     $('#rf-ing').value=r?(r.ing||[]).map(function(i){return (i.amount?i.amount+' ':'')+i.name}).join('\n'):'';
     $('#rf-steps').value=r?(r.steps||[]).join('\n'):'';
-    $('#r-form').hidden=false;$('#rf-title').focus();
+    $('#r-form').hidden=false;$('#r-new').hidden=true;$('#rf-title').focus();
     $('#r-form').scrollIntoView({block:'start',behavior:'smooth'});
   }
-  function closeForm(){editId=null;$('#r-form').hidden=true}
+  function closeForm(){editId=null;$('#r-form').hidden=true;$('#r-new').hidden=false}
   function saveForm(){
     var title=$('#rf-title').value.trim().slice(0,80);
     var ing=$('#rf-ing').value.split('\n').map(parseIngLine).filter(Boolean).slice(0,40);
