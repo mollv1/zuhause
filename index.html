@@ -197,8 +197,16 @@ li.it.edit{display:block}
 </section>
 
 <section id="v-rezepte">
+  <div class="card" id="r-form" hidden>
+    <b id="rf-head">Eigenes Rezept</b>
+    <input type="text" id="rf-title" maxlength="80" placeholder="Name des Rezepts" autocomplete="off" aria-label="Name" style="margin-top:8px">
+    <input type="text" id="rf-serv" inputmode="numeric" maxlength="2" placeholder="Portionen (z. B. 4)" autocomplete="off" aria-label="Portionen" style="margin-top:8px">
+    <textarea id="rf-ing" rows="6" placeholder="Zutaten, eine pro Zeile:&#10;200 g Rote Linsen&#10;400 ml Kokosmilch&#10;1 Zwiebel" aria-label="Zutaten" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
+    <textarea id="rf-steps" rows="5" placeholder="Zubereitung, ein Schritt pro Zeile (optional)" aria-label="Zubereitung" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
+    <div class="row" style="margin-top:8px"><button id="rf-save" class="pri">Speichern</button><button id="rf-cancel" class="ghost" type="button">Abbrechen</button></div>
+  </div>
   <div class="card">
-    <b>Rezepte</b>
+    <div class="row" style="justify-content:space-between"><b>Rezepte</b><button id="r-new" class="pri" type="button">+ Eigenes Rezept</button></div>
     <p class="hint" style="margin-top:4px">Lass dir in der Claude-App ein Rezept geben und tippe auf den Link. Es landet hier, für euch beide. Hast du den Link nur kopiert, füge ihn hier ein.</p>
     <div class="row"><input type="text" id="r-link" placeholder="Link aus Claude einfügen" autocomplete="off"><button id="r-import" class="pri">Übernehmen</button></div>
   </div>
@@ -970,6 +978,8 @@ li.it.edit{display:block}
         var n=0;(r.ing||[]).forEach(function(i,k){if(ul.querySelectorAll('.chk')[k].getAttribute('aria-checked')==='true'&&addShopNote(i.name,scaleAmount(i.amount,f)))n++});
         toast(n?n+' Artikel zur Einkaufsliste hinzugefügt':'Alles steht schon auf der Liste');
       });
+      var edt=h('button',{class:'ghost',type:'button',style:'margin:8px 8px 0 0'},'Bearbeiten');
+      edt.addEventListener('click',function(){openForm(r)});
       var del=h('button',{class:'ghost',type:'button',style:'margin-top:8px'},'Rezept löschen'),armed=false;
       del.addEventListener('click',function(){
         if(!armed){armed=true;del.textContent='Wirklich löschen? Nochmal tippen';setTimeout(function(){armed=false;del.textContent='Rezept löschen'},3000);return}
@@ -977,8 +987,43 @@ li.it.edit{display:block}
       });
       upd();d.append(ul,btn);
       if((r.steps||[]).length)d.append(h('details',null,h('summary',null,'Zubereitung'),h('ol',{class:'steps'},r.steps.map(function(x){return h('li',null,x)}))));
-      d.append(del);box.append(d);
+      d.append(edt,del);box.append(d);
     });
+  }
+  /* Eigene Rezepte erfassen und bearbeiten */
+  var UNITRX='g|kg|mg|ml|l|dl|cl|EL|TL|Stk|Stück|Bund|Prise|Dose|Dosen|Pck|Packung|Becher|Zehe|Zehen|Scheibe|Scheiben|Blatt|Blätter|Tasse|Tassen|Msp';
+  var LINE=new RegExp('^((?:ca\\.?\\s*)?\\d+(?:[.,]\\d+)?(?:\\s*[-–]\\s*\\d+(?:[.,]\\d+)?)?(?:\\s+\\d+/\\d+|/\\d+)?(?:\\s*(?:'+UNITRX+')\\b)?)\\s+(.+)$','i');
+  function parseIngLine(line){
+    line=line.trim().replace(/^[-•*]\s*/,'');if(!line)return null;
+    var m=LINE.exec(line);
+    if(m)return {name:m[2].trim().slice(0,60),amount:m[1].trim().slice(0,40)};
+    var i=line.lastIndexOf(':');
+    if(i>0&&line.slice(i+1).trim())return {name:line.slice(0,i).trim().slice(0,60),amount:line.slice(i+1).trim().slice(0,40)};
+    return {name:line.slice(0,60),amount:''};
+  }
+  var editId=null;
+  function openForm(r){
+    editId=r?r.id:null;
+    $('#rf-head').textContent=r?'Rezept bearbeiten':'Eigenes Rezept';
+    $('#rf-title').value=r?r.title:'';
+    $('#rf-serv').value=r&&r.servings?r.servings:'';
+    $('#rf-ing').value=r?(r.ing||[]).map(function(i){return (i.amount?i.amount+' ':'')+i.name}).join('\n'):'';
+    $('#rf-steps').value=r?(r.steps||[]).join('\n'):'';
+    $('#r-form').hidden=false;$('#rf-title').focus();
+    $('#r-form').scrollIntoView({block:'start',behavior:'smooth'});
+  }
+  function closeForm(){editId=null;$('#r-form').hidden=true}
+  function saveForm(){
+    var title=$('#rf-title').value.trim().slice(0,80);
+    var ing=$('#rf-ing').value.split('\n').map(parseIngLine).filter(Boolean).slice(0,40);
+    var steps=$('#rf-steps').value.split('\n').map(function(x){return x.trim().replace(/^\d+[.)]\s*/,'').slice(0,400)}).filter(Boolean).slice(0,20);
+    var sv=parseInt($('#rf-serv').value,10);
+    if(!title){toast('Bitte einen Namen eingeben');return}
+    if(!ing.length){toast('Bitte mindestens eine Zutat eingeben');return}
+    var old=editId?S.recipes.filter(function(x){return x.id===editId})[0]:null;
+    if(old){var y=Object.assign({},old,{title:title,servings:sv>0?sv:0,ing:ing,steps:steps});save('recipes',y);delete wantSv[old.id]}
+    else addRecipe({title:title,servings:sv>0?sv:0,ing:ing,steps:steps});
+    toast(old?'Rezept geändert':'Rezept „'+title+'“ gespeichert');closeForm();
   }
   function importRecipe(raw){
     raw=String(raw||'').trim();var i=raw.indexOf('#rezept=');
@@ -1007,6 +1052,9 @@ li.it.edit{display:block}
     processPending();
   }
   function buildRecipes(){
+    $('#r-new').addEventListener('click',function(){openForm(null)});
+    $('#rf-cancel').addEventListener('click',closeForm);
+    $('#rf-save').addEventListener('click',saveForm);
     $('#r-import').addEventListener('click',function(){
       var v=$('#r-link').value,t=importRecipe(v);
       if(t){$('#r-link').value='';toast('Rezept „'+t+'“ gespeichert')}else toast('Kein Rezept erkannt. Kopiere den ganzen Link.',null,3500);
