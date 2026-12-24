@@ -207,24 +207,9 @@ details.rcp li.it{padding:9px 2px}
 #auth{background:var(--hdr)}
 .auth-card h2{font-family:Georgia,"Times New Roman",serif;color:var(--goldink)!important}
 #rem{border-left:4px solid var(--warn)}
-/* ---- schlichter ---- */
-[hidden]{display:none!important}
-.tools{display:flex;gap:4px;margin-top:6px}
-.tools .ghost{padding:6px 10px 6px 0;color:var(--acc);font-size:14px}
-:root[data-theme=dark] .tools .ghost{color:var(--gold)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tools .ghost{color:var(--gold)}}
-.card{box-shadow:none}
-#s-list li.it,#t-list li.it{border-left:1px solid var(--line);box-shadow:none;padding:12px 14px;border-radius:14px}
-#s-list li.it.done,#t-list li.it.done{border-left-color:var(--line)}
-#s-list li.it.edit,#t-list li.it.edit{border-left-color:var(--acc)}
-.pill{box-shadow:none}
-.pill.on{box-shadow:none}
-.seg{box-shadow:none}
-button.pri,button.pri:active{box-shadow:none}
-li.cathdr::after{background:var(--line)}
-li.cathdr{font-size:11px;letter-spacing:.12em;padding:14px 4px 0}
-nav{box-shadow:none}
-.opts{margin-top:10px}
+/* kompaktere Vorschläge */
+#s-chips,#s-sug{gap:4px}
+#s-chips .chip,#s-sug .chip{font-size:12.5px;padding:3px 9px}
 </style>
 </head>
 <body>
@@ -240,13 +225,13 @@ nav{box-shadow:none}
       <input type="text" id="s-text" placeholder="Was fehlt? (mehrere mit Komma)" autocomplete="off" enterkeyhint="done">
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
-    <div class="tools"><button type="button" class="ghost" id="s-more">Menge angeben</button><button class="ghost" id="s-cat">Artikel durchsuchen</button></div>
-    <div class="opts" id="s-opts" hidden><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select><span class="hint" style="margin:0">oder direkt tippen: 500 g Linsen</span></div>
+    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select><span class="hint" style="margin:0;font-size:12px">oder: 500 g Linsen</span></div>
+    <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0">📚 Vegane Artikel durchsuchen</button>
     <div id="s-catbox" hidden></div>
     <div class="chips" id="s-sug" hidden></div>
     <div id="s-rec">
-      <div id="s-rec-h" class="hint" style="margin-bottom:0">Zuletzt gekauft</div>
-      <div class="chips" id="s-chips" style="margin-top:6px"></div>
+      <div id="s-rec-h" class="hint" style="margin:8px 0 0;font-size:12px">Zuletzt gekauft</div>
+      <div class="chips" id="s-chips" style="margin-top:4px"></div>
     </div>
   </div>
   <div class="card"><ul id="s-list"></ul></div>
@@ -264,8 +249,6 @@ nav{box-shadow:none}
       <input type="text" id="t-text" placeholder="Neues To-do" autocomplete="off" enterkeyhint="done">
       <button class="pri" id="t-add" aria-label="Hinzufügen">+</button>
     </div>
-    <div class="tools"><button type="button" class="ghost" id="t-more">Mehr Optionen</button></div>
-    <div id="t-opts" hidden>
     <div class="opts">
       <label>für <select id="t-for"><option value="me">Mich</option><option value="shared">Gemeinsam</option></select></label>
       <label>Wichtigkeit <select id="t-prio"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></label>
@@ -275,7 +258,6 @@ nav{box-shadow:none}
       <label>wiederholen <select id="t-rep"><option value="">nie</option><option value="d">täglich</option><option value="w">wöchentlich</option><option value="m">monatlich</option></select></label>
     </div>
     <p class="hint" style="margin-bottom:0">Fällige To-dos erscheinen als Erinnerung oben, sobald du die App öffnest.</p>
-    </div>
   </div>
   <div class="seg" id="t-seg"></div>
   <div class="card"><ul id="t-list"></ul></div>
@@ -689,7 +671,7 @@ nav{box-shadow:none}
       if(seen[k])return;seen[k]=1;
       if(!have.has(k))rec.push(i.text);
     });
-    rec=rec.slice(0,14);
+    rec=rec.slice(0,8);
     var c=$('#s-chips');c.replaceChildren();
     rec.forEach(function(s){c.append(h('button',{class:'chip',onclick:function(){addShop(s)}},'+ '+s))});
     $('#s-rec-h').textContent=rec.length?'Zuletzt gekauft':'Hier erscheinen später deine zuletzt gekauften Artikel.';
@@ -969,9 +951,7 @@ nav{box-shadow:none}
   /* ---------- Ereignisse ---------- */
   $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value);i.value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
   $('#s-text').addEventListener('input',updateSug);
-  $('#t-more').addEventListener('click',function(){var o=$('#t-opts');o.hidden=!o.hidden;$('#t-more').textContent=o.hidden?'Mehr Optionen':'Weniger Optionen'});
-  $('#s-more').addEventListener('click',function(){var o=$('#s-opts');o.hidden=!o.hidden;$('#s-more').textContent=o.hidden?'Menge angeben':'Menge ausblenden';if(!o.hidden)$('#s-qty').focus()});
-  $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat').textContent=b.hidden?'Artikel durchsuchen':'Katalog schliessen';buildCat()});
+  $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat').textContent=b.hidden?'📚 Vegane Artikel durchsuchen':'📚 Katalog schliessen';buildCat()});
   $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
   $('#s-clear').addEventListener('click',function(){
     S.shopping.filter(function(i){return i.done&&!i.archived&&inList('shopping',i)}).forEach(function(i){save('shopping',Object.assign({},i,{archived:true}))});
