@@ -282,10 +282,7 @@ details.rcp li.it{padding:9px 2px}
     <textarea id="rf-steps" rows="5" placeholder="Zubereitung, ein Schritt pro Zeile (optional)" aria-label="Zubereitung" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
     <div class="row" style="margin-top:8px"><button id="rf-save" class="pri">Speichern</button><button id="rf-cancel" class="ghost" type="button">Abbrechen</button></div>
   </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between"><b>Rezepte</b><button id="r-new" class="pri" type="button">+ Eigenes Rezept</button></div>
-    <div class="row"><input type="text" id="r-link" placeholder="Link aus Claude einfügen" autocomplete="off"><button id="r-import" class="pri">Übernehmen</button></div>
-  </div>
+  <button id="r-new" class="pri" type="button" style="width:100%;margin:10px 0 2px">+ Rezept hinzufügen</button>
   <div class="card" id="r-tools" hidden>
     <input type="search" id="r-q" placeholder="Nach Zutaten filtern" autocomplete="off" aria-label="Nach Zutaten filtern">
     <p class="hint" style="margin:6px 0 0">Mehrere Zutaten mit Komma trennen.</p>
@@ -1131,10 +1128,6 @@ details.rcp li.it{padding:9px 2px}
     $('#r-new').addEventListener('click',function(){openForm(null)});
     $('#rf-cancel').addEventListener('click',closeForm);
     $('#rf-save').addEventListener('click',saveForm);
-    $('#r-import').addEventListener('click',function(){
-      var v=$('#r-link').value,t=importRecipe(v);
-      if(t){$('#r-link').value='';toast('Rezept „'+t+'“ gespeichert')}else toast('Kein Rezept erkannt. Kopiere den ganzen Link.',null,3500);
-    });
     ['#r-q','#r-sort'].forEach(function(id){$(id).addEventListener(id==='#r-q'?'input':'change',renderRecipes)});
     renderRecipes();
     importHash();window.addEventListener('hashchange',importHash);
