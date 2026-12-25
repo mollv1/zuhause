@@ -65,7 +65,7 @@ public class RefreshJob extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) {
-        return false;
+        return params.getJobId() == FLUSH; // etwa bei Verbindungsabbruch später erneut
     }
 
     /** Netzwerkzugriff, nicht im Haupt-Thread aufrufen. Bei Fehlern bleibt der letzte Stand sichtbar. */
