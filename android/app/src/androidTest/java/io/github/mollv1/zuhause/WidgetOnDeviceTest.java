@@ -12,6 +12,10 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Messenger;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -30,6 +34,8 @@ import org.junit.runner.RunWith;
 import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /** Legt das Widget wie ein Startbildschirm ab und tippt mit echten Berührungen darauf. */
 @RunWith(AndroidJUnit4.class)
@@ -37,6 +43,26 @@ public class WidgetOnDeviceTest {
     private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
     private final Context c = ins.getTargetContext();
     private AppWidgetHostView widget;
+
+    /** «Einschalten» in der Web-App: Chrome startet diese Abfrage und wartet auf ihre Antwort. */
+    @Test
+    public void notificationRequestAnswers() throws Exception {
+        if (Build.VERSION.SDK_INT < 33) return;
+        ins.getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.POST_NOTIFICATIONS");
+        CountDownLatch done = new CountDownLatch(1);
+        int[] status = {-1};
+        Messenger answer = new Messenger(new Handler(Looper.getMainLooper(), msg -> {
+            status[0] = msg.getData().getInt("permissionStatus", -1);
+            done.countDown();
+            return true;
+        }));
+        Activity a = ins.startActivitySync(new Intent(c, ConnectActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        a.startActivity(new Intent().setClassName(c, "com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity")
+                .putExtra("notificationChannelName", "Allgemein").putExtra("messenger", answer));
+        assertTrue("Antwort", done.await(20, TimeUnit.SECONDS));
+        assertEquals("erlaubt", 0, status[0]);
+        ins.runOnMainSync(a::finish);
+    }
 
     @Test
     public void tabsAndTicksWorkByTouch() throws Exception {

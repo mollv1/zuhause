@@ -1442,7 +1442,9 @@ details.rcp li.it{padding:9px 2px}
         pnSent=false;pnWant(false);toast('Benachrichtigungen aus');
       }else{
         if(!db||!me){toast('Bitte zuerst anmelden');b.disabled=false;return}
-        var p=await Notification.requestPermission();
+        // Ältere Android-App: Die Frage erscheint nie und es kommt keine Antwort
+        var warn=setTimeout(function(){b.disabled=false;toast('Keine Antwort von Android. Erlaube die Benachrichtigungen in den Handy-Einstellungen unter Apps, Zuhause.',null,9000)},8000);
+        var p;try{p=await Notification.requestPermission()}finally{clearTimeout(warn)}
         if(p!=='granted'){toast('Nicht erlaubt');pnRefresh();b.disabled=false;return}
         var reg=await navigator.serviceWorker.ready;
         sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});

@@ -45,6 +45,11 @@
             </intent-filter>
         </service>
 
+        <!-- Fragt bei «Einschalten», ob die App Benachrichtigungen zeigen darf -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity"
+            android:exported="false" />
+
         <!-- Die Web-App übergibt hier die Anmeldung an das Widget -->
         <activity
             android:name=".ConnectActivity"
