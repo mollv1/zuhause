@@ -130,10 +130,12 @@ public class WidgetTest {
         Store.prefs(c).edit().putString(Store.ROWS, sample().toString()).commit();
         assertTrue(Toggle.tap(c, Widget.TODOS, "1"));
         JSONArray rows = new JSONArray(Store.prefs(c).getString(Store.ROWS, ""));
-        assertEquals(2, Rows.openCount(Rows.items(rows, Widget.TODOS, "todos")));
-        assertEquals(3, Rows.openCount(Rows.items(rows, Widget.SHOP, "einkauf")));
+        assertEquals(2, Rows.items(rows, Widget.TODOS, "todos").length());
+        assertEquals(3, Rows.items(rows, Widget.SHOP, "einkauf").length());
+        assertEquals("1", Rows.lastDone(rows, Widget.TODOS).getString("id"));
         assertTrue(Toggle.tap(c, Widget.TODOS, "1"));
-        assertEquals(3, Rows.openCount(Rows.items(Store.rows(c), Widget.TODOS, "todos")));
+        assertEquals(null, Rows.lastDone(Store.rows(c), Widget.TODOS));
+        assertEquals(3, Rows.items(Store.rows(c), Widget.TODOS, "todos").length());
         JSONArray ops = new JSONArray(Store.prefs(c).getString(Store.OPS, ""));
         assertTrue(ops.getJSONObject(0).getBoolean("done"));
         assertFalse(ops.getJSONObject(1).getBoolean("done"));

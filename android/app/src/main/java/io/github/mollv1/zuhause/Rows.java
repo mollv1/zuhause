@@ -13,7 +13,7 @@ import java.util.Map;
 /** Baut aus den Einträgen die Zeilen des Widgets. Gleiche Regeln wie in der Web-App. */
 final class Rows {
     /**
-     * Zeile: {k: head|item, v: einkauf|todos, l: Liste, t: Text, s: Zusatz, w: überfällig, id, d: abgehakt, n: ID der Wiederholung}.
+     * Zeile: {k: head|item, v: einkauf|todos, l: Liste, t: Text, s: Zusatz, w: überfällig, id, d: abgehakt, a: wann, n: ID der Wiederholung}.
      * Jede Liste hat eine Kopfzeile, auch wenn sie leer ist. Daraus entstehen die Tabs.
      */
     static JSONArray build(JSONArray shopping, JSONArray todos, JSONArray lists, String uid, String today) throws JSONException {
@@ -74,19 +74,24 @@ final class Rows {
         return tabs.isEmpty() ? "" : tabs.get(0).optString("l");
     }
 
+    /** Die offenen Einträge einer Liste. Abgehaktes verschwindet sofort. */
     static JSONArray items(JSONArray rows, String view, String list) {
         JSONArray out = new JSONArray();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
-            if (r != null && view.equals(r.optString("v")) && "item".equals(r.optString("k")) && list.equals(r.optString("l"))) out.put(r);
+            if (r != null && view.equals(r.optString("v")) && "item".equals(r.optString("k")) && !r.optBoolean("d") && list.equals(r.optString("l"))) out.put(r);
         }
         return out;
     }
 
-    static int openCount(JSONArray items) {
-        int n = 0;
-        for (int i = 0; i < items.length(); i++) if (!items.optJSONObject(i).optBoolean("d")) n++;
-        return n;
+    /** Der zuletzt abgehakte Eintrag, solange er noch zurückgeholt werden kann, sonst null. */
+    static JSONObject lastDone(JSONArray rows, String view) {
+        JSONObject last = null;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r != null && view.equals(r.optString("v")) && r.optBoolean("d") && (last == null || r.optLong("a") >= last.optLong("a"))) last = r;
+        }
+        return last;
     }
 
     private static String qty(JSONObject i) {

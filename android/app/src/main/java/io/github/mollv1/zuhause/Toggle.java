@@ -29,7 +29,7 @@ final class Toggle {
                 JSONObject r = find(rows, view, id);
                 if (r == null) return false;
                 boolean done = !r.optBoolean("d");
-                r.put("d", done);
+                r.put("d", done).put("a", System.currentTimeMillis());
                 if (done) r.put("n", "w" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
                 ops.put(new JSONObject().put("c", coll(view)).put("id", id).put("done", done)
                         .put("at", System.currentTimeMillis()).put("n", r.optString("n")));
@@ -45,7 +45,7 @@ final class Toggle {
         for (int i = 0; i < ops.length(); i++) {
             JSONObject op = ops.getJSONObject(i);
             JSONObject r = find(rows, "todos".equals(op.getString("c")) ? Widget.TODOS : Widget.SHOP, op.getString("id"));
-            if (r != null) r.put("d", op.getBoolean("done")).put("n", op.optString("n"));
+            if (r != null) r.put("d", op.getBoolean("done")).put("a", op.getLong("at")).put("n", op.optString("n"));
         }
     }
 

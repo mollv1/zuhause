@@ -92,7 +92,7 @@ public class Widget extends AppWidgetProvider {
         JSONArray rows = Store.rows(c);
         String list = Rows.selected(rows, view, p.getString(Store.tab(widgetId), ""));
         List<JSONObject> tabs = Rows.tabs(rows, view);
-        int open = Rows.openCount(Rows.items(rows, view, list));
+        int open = Rows.items(rows, view, list).length();
         String title = TODOS.equals(view) ? "To-dos" : "Einkauf";
         // Mit Tabs steht die Anzahl bei jeder Liste, sonst im Titel
         v.setTextViewText(R.id.title, open > 0 && tabs.size() < 2 ? title + " (" + open + ")" : title);
@@ -114,6 +114,14 @@ public class Widget extends AppWidgetProvider {
         v.setTextViewText(R.id.empty, empty);
         v.setEmptyView(R.id.list, R.id.empty);
         v.setTextViewText(R.id.time, connected && time > 0 ? stamp(time) : "");
+        // Nach dem Abhaken steht hier bis zum nächsten Laden «Rückgängig» statt der Uhrzeit
+        JSONObject last = Rows.lastDone(rows, view);
+        v.setViewVisibility(R.id.undo, last == null ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.time, last == null ? View.VISIBLE : View.GONE);
+        if (last != null) v.setOnClickPendingIntent(R.id.undo, PendingIntent.getBroadcast(c, 6,
+                new Intent(TOGGLE, Uri.fromParts("undo", view, null), c, Widget.class)
+                        .putExtra("v", view).putExtra("id", last.optString("id")),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
 
         v.setRemoteAdapter(R.id.list, new Intent(c, RowsService.class).setData(Uri.parse("widget:" + view + "/" + widgetId)));
         // Muss veränderbar sein, damit jede Zeile ihren Eintrag ergänzen kann. Der Empfänger steht fest.
@@ -131,7 +139,7 @@ public class Widget extends AppWidgetProvider {
 
     private static RemoteViews tab(Context c, JSONArray rows, String view, int widgetId, JSONObject t, boolean on) {
         String list = t.optString("l");
-        int n = Rows.openCount(Rows.items(rows, view, list));
+        int n = Rows.items(rows, view, list).length();
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.tab);
         v.setTextViewText(R.id.tab_text, n > 0 ? t.optString("t") + " (" + n + ")" : t.optString("t"));
         v.setInt(R.id.tab_text, "setBackgroundResource", on ? R.drawable.tab_on : R.drawable.tab_off);
