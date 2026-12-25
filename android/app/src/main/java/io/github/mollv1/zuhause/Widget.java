@@ -25,6 +25,7 @@ import java.util.Locale;
 public class Widget extends AppWidgetProvider {
     static final String REFRESH = "io.github.mollv1.zuhause.REFRESH";
     static final String TOGGLE = "io.github.mollv1.zuhause.TOGGLE";
+    static final String TICK = "io.github.mollv1.zuhause.TICK";
     static final String SELECT = "io.github.mollv1.zuhause.SELECT";
     private static final int TABS_PER_ROW = 3;
     static final String SHOP = "einkauf", TODOS = "todos";
@@ -40,6 +41,10 @@ public class Widget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        start(c);
+    }
+
+    static void start(Context c) {
         redraw(c);
         RefreshJob.schedulePeriodic(c);
         RefreshJob.now(c);
@@ -62,6 +67,8 @@ public class Widget extends AppWidgetProvider {
         if (REFRESH.equals(i.getAction())) {
             RefreshJob.schedulePeriodic(c);
             RefreshJob.now(c);
+        } else if (TICK.equals(i.getAction())) {
+            RefreshJob.tick(c);
         } else if (SELECT.equals(i.getAction())) {
             Store.prefs(c).edit().putString(Store.tab(i.getIntExtra("w", 0)), i.getStringExtra("l")).commit();
             redraw(c);
@@ -113,19 +120,20 @@ public class Widget extends AppWidgetProvider {
         else empty = TODOS.equals(view) ? "Nichts offen. Gut gemacht!" : "Die Liste ist leer.";
         v.setTextViewText(R.id.empty, empty);
         v.setEmptyView(R.id.list, R.id.empty);
-        v.setTextViewText(R.id.time, connected && time > 0 ? stamp(time) : "");
+        v.setTextViewText(R.id.time, connected && time > 0
+                ? ("net".equals(p.getString(Store.ERROR, "")) ? "offline, " : "") + stamp(time) : "");
         // Nach dem Abhaken steht hier bis zum nächsten Laden «Rückgängig» statt der Uhrzeit
         JSONObject last = Rows.lastDone(rows, view);
         v.setViewVisibility(R.id.undo, last == null ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.time, last == null ? View.VISIBLE : View.GONE);
         if (last != null) v.setOnClickPendingIntent(R.id.undo, PendingIntent.getBroadcast(c, 6,
-                new Intent(TOGGLE, Uri.fromParts("undo", view, null), c, Widget.class)
+                new Intent(TOGGLE, Uri.fromParts("undo", view, null), c, Widget.class).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                         .putExtra("v", view).putExtra("id", last.optString("id")),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
 
         v.setRemoteAdapter(R.id.list, new Intent(c, RowsService.class).setData(Uri.parse("widget:" + view + "/" + widgetId)));
         // Muss veränderbar sein, damit jede Zeile ihren Eintrag ergänzen kann. Der Empfänger steht fest.
-        v.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, 1, new Intent(c, Widget.class).setAction(TOGGLE),
+        v.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, 1, new Intent(c, Widget.class).setAction(TOGGLE).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
         PendingIntent app = PendingIntent.getActivity(c, TODOS.equals(view) ? 4 : 2,
                 new Intent(Intent.ACTION_VIEW, Uri.parse(BASE + (connected ? view : "einstellungen")), c, MainActivity.class),
@@ -133,7 +141,7 @@ public class Widget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.header, app);
         v.setOnClickPendingIntent(R.id.empty, app);
         v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(c, 3,
-                new Intent(c, Widget.class).setAction(REFRESH), PendingIntent.FLAG_IMMUTABLE));
+                new Intent(c, Widget.class).setAction(REFRESH).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_IMMUTABLE));
         return v;
     }
 
@@ -146,7 +154,7 @@ public class Widget extends AppWidgetProvider {
         v.setTextColor(R.id.tab_text, on ? Color.WHITE : c.getColor(R.color.ink));
         // Die Adresse macht jeden Tab eindeutig, sonst teilen sich alle denselben PendingIntent
         v.setOnClickPendingIntent(R.id.tab, PendingIntent.getBroadcast(c, 5,
-                new Intent(SELECT, Uri.fromParts("tab", widgetId + "/" + list, null), c, Widget.class)
+                new Intent(SELECT, Uri.fromParts("tab", widgetId + "/" + list, null), c, Widget.class).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                         .putExtra("w", widgetId).putExtra("l", list),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         return v;

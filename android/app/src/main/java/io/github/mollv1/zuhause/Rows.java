@@ -62,7 +62,8 @@ final class Rows {
         List<JSONObject> l = new ArrayList<>();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
-            if (r != null && view.equals(r.optString("v")) && "head".equals(r.optString("k"))) l.add(r);
+            if (r != null && view.equals(r.optString("v")) && "head".equals(r.optString("k"))
+                    && r.has("l")) l.add(r); // Zeilen aus Version 1.3 kennen noch keine Listen
         }
         return l;
     }

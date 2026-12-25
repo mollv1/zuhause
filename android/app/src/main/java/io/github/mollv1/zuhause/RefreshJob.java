@@ -1,25 +1,54 @@
 package io.github.mollv1.zuhause;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Holt die Daten im Hintergrund: regelmässig, auf Wunsch und nach dem Benutzen der App. */
 public class RefreshJob extends JobService {
-    private static final int PERIODIC = 1, NOW = 2, SOON = 3, LATER = 4, FLUSH = 5;
-    private static final long MIN = 60_000L;
+    private static final int PERIODIC = 1, NOW = 2, SOON = 3, LATER = 4, FLUSH = 5, LEFT = 6, TICK = 7;
+    private static final long MIN = 60_000L, EVERY = 3 * MIN;
 
+    /**
+     * Zwei Wege: Der Wecker lädt alle paar Minuten, solange das Handy benutzt wird. Er weckt es nicht auf,
+     * sondern holt Verpasstes beim Einschalten sofort nach. Der Job ist die Reserve.
+     */
     static void schedulePeriodic(Context c) {
+        c.getSystemService(AlarmManager.class).setInexactRepeating(AlarmManager.ELAPSED_REALTIME,
+                SystemClock.elapsedRealtime() + EVERY, EVERY, alarm(c));
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js.getPendingJob(PERIODIC) == null) js.schedule(job(c, PERIODIC).setPeriodic(15 * MIN).build());
+    }
+
+    private static PendingIntent alarm(Context c) {
+        return PendingIntent.getBroadcast(c, 7, new Intent(c, Widget.class).setAction(Widget.TICK), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void tick(Context c) {
+        // Kurz nach dem Abhaken nicht laden, sonst verschwindet «Rückgängig» zu früh. Der Job SOON holt es nach.
+        JSONArray rows = Store.rows(c);
+        long young = System.currentTimeMillis() - 50_000L;
+        for (String v : new String[]{Widget.SHOP, Widget.TODOS}) {
+            JSONObject last = Rows.lastDone(rows, v);
+            if (last != null && last.optLong("a") > young) return;
+        }
+        c.getSystemService(JobScheduler.class).schedule(job(c, TICK).build());
+    }
+
+    static void afterLeaving(Context c) {
+        if (Widget.exists(c)) c.getSystemService(JobScheduler.class).schedule(job(c, LEFT).setMinimumLatency(2_000L).build());
     }
 
     static void now(Context c) {
@@ -45,6 +74,7 @@ public class RefreshJob extends JobService {
     }
 
     static void cancelAll(Context c) {
+        c.getSystemService(AlarmManager.class).cancel(alarm(c));
         c.getSystemService(JobScheduler.class).cancelAll();
     }
 

@@ -84,6 +84,14 @@ public class WidgetTest {
         assertEquals("einkauf", Rows.selected(sample(), Widget.SHOP, "gelöscht"));
     }
 
+    @Test
+    public void rowsOfAnOlderVersionShowNoDeadTabs() throws Exception {
+        JSONArray old = new JSONArray("[{'k':'head','v':'einkauf','t':'Einkauf'},{'k':'item','v':'einkauf','t':'Tofu'},"
+                + "{'k':'head','v':'einkauf','t':'Baumarkt'},{'k':'item','v':'einkauf','t':'Schrauben'}]");
+        assertEquals(0, Rows.tabs(old, Widget.SHOP).size());
+        assertEquals(2, Rows.items(old, Widget.SHOP, Rows.selected(old, Widget.SHOP, "l1")).length());
+    }
+
     /** Wiederkehrendes To-do im Firestore-Format. */
     private static JSONObject todo(boolean done, boolean spawned) throws Exception {
         return new JSONObject("{\"updateTime\":\"T\",\"fields\":{" + String.join(",", s("text", "Abfall"), s("owner", "ich"), b("shared", true),

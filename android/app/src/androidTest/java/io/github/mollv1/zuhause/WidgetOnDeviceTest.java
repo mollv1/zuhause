@@ -77,6 +77,11 @@ public class WidgetOnDeviceTest {
         waitFor("[Mehl]");
         tap("Rückgängig");
         waitFor("[Tofu, Mehl]");
+        try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand("dumpsys alarm");
+             FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
+            String dump = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue("Wecker gestellt", dump.contains(Widget.TICK));
+        }
         host.deleteAppWidgetId(id);
     }
 

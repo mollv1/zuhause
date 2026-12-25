@@ -111,7 +111,7 @@ Der Ordner `android` enthält eine kleine Hülle, die diese Web-App im Vollbild 
 
 1. APK auf dem Android-Handy öffnen und installieren (Android fragt nach der Erlaubnis für «Unbekannte Apps»).
 2. App öffnen, anmelden, dann Einstellungen > Widget > **Widget verbinden**.
-3. Widgets auf den Startbildschirm legen. Sie aktualisieren sich etwa alle 15 bis 30 Minuten, kurz nach dem Benutzen der App oder über das Pfeil-Symbol.
+3. Widgets auf den Startbildschirm legen. Sie aktualisieren sich von selbst: beim Benutzen des Handys alle paar Minuten, nach dem Verlassen der App oder über das Pfeil-Symbol.
 
 Damit oben keine Adresszeile erscheint, muss `https://mollv1.github.io/.well-known/assetlinks.json` den Fingerabdruck der App enthalten (Repository `mollv1.github.io`).
 
