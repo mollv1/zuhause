@@ -633,7 +633,7 @@ details.rcp li.it{padding:9px 2px}
     CAT.forEach(function(c){
       box.append(h('h3',null,c[0]),h('div',{class:'chips',style:'margin-top:6px'},c[1].map(function(n){
         var has=!!open[n.toLowerCase()];
-        return h('button',{class:'chip'+(has?' has':''),onclick:function(){if(has)return;$('#s-text').value=n;box.hidden=true;$('#s-cat').textContent='Katalog';$('#s-text').dispatchEvent(new Event('input'));window.scrollTo({top:0,behavior:'smooth'});$('#s-qty').focus()}},(has?'✓ ':'')+n);
+        return h('button',{class:'chip'+(has?' has':''),onclick:function(){if(has)return;$('#s-text').value=n;box.hidden=true;$('#s-cat').textContent='Katalog';window.scrollTo({top:0,behavior:'smooth'});$('#s-qty').focus()}},(has?'✓ ':'')+n);
       })));
     });
     box.scrollTop=top;
