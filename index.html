@@ -967,15 +967,29 @@ details.rcp li.it{padding:9px 2px}
     document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)});
   }
   window.addEventListener('hashchange',showView);
-  /* Öffnet eine Nachricht oder das Widget eine bestimmte Ansicht, bleibt diese stehen */
+  /* Beim Öffnen kommt zuerst die Einkaufsliste. Kurz weg (unter 30 Sekunden) zählt nicht als neu geöffnet.
+     Umgestellt wird schon im Hintergrund, damit Nachrichten und Widgets danach ihre eigene Ansicht öffnen können. */
+  var AWAY=30*1000,AWK='zuhause-away',hiddenAt=0,awayT;
+  function goHome(){
+    var a=document.activeElement;
+    if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.value&&a.type!=='checkbox')return; // mitten im Schreiben
+    if((location.hash||'').indexOf('#rezept=')!==0&&location.hash!=='#einkauf')location.replace('#einkauf');
+  }
   window.addEventListener('hashchange',function(){hiddenAt=0});
-  /* Nach längerer Pause startet die App wieder bei der Einkaufsliste */
-  var hiddenAt=0;
   document.addEventListener('visibilitychange',function(){
-    if(document.hidden){hiddenAt=Date.now();return}
-    if(hiddenAt&&Date.now()-hiddenAt>5*60*1000&&(location.hash||'').indexOf('#rezept=')!==0&&location.hash!=='#einkauf')location.hash='#einkauf';
+    clearTimeout(awayT);
+    if(document.hidden){
+      hiddenAt=Date.now();try{localStorage.setItem(AWK,String(hiddenAt))}catch(e){}
+      awayT=setTimeout(goHome,AWAY);return;
+    }
+    if(hiddenAt&&Date.now()-hiddenAt>AWAY)goHome();
     hiddenAt=0;
   });
+  /* Android stellt eine beendete App mit der letzten Ansicht wieder her, das ist kein gezielter Aufruf */
+  try{
+    var nav0=performance.getEntriesByType('navigation')[0];
+    if(nav0&&nav0.type!=='navigate'&&Date.now()-(+localStorage.getItem(AWK)||0)>AWAY)goHome();
+  }catch(e){}
 
   /* ---------- Ereignisse ---------- */
   $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value);i.value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
