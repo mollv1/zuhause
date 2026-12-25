@@ -264,7 +264,7 @@ details.rcp li.it{padding:9px 2px}
       <button class="pri" id="t-add" aria-label="Hinzufügen">+</button>
     </div>
     <div class="opts">
-      <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg><select id="t-for" aria-label="Für"><option value="me">Für mich</option><option value="shared">Gemeinsam</option></select></span>
+      <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg><select id="t-for" aria-label="Für"><option value="me">Für mich</option><option value="shared">Alle</option></select></span>
       <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 4 2.5 4H6"/></svg><select id="t-prio" aria-label="Wichtigkeit"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></span>
     </div>
     <div class="opts">
@@ -747,7 +747,7 @@ details.rcp li.it{padding:9px 2px}
     if(sel.dataset.key===key)return;
     var v=sel.value;sel.dataset.key=key;sel.replaceChildren(h('option',{value:'me'},'Für mich'));
     ids.forEach(function(id){sel.append(h('option',{value:id},'Für '+(names[id]||'Partner:in')))});
-    sel.append(h('option',{value:'shared'},'Gemeinsam'));
+    sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
   function renderTodos(){
@@ -760,7 +760,7 @@ details.rcp li.it{padding:9px 2px}
       var meta=[];
       if(t.due&&!t.done){var late=t.due<today;meta.push(h('span',{class:late?'late':''},(late?'überfällig · ':'fällig ')+dueLabel(t.due)))}
       if(t.prio!==2)meta.push(PRIO[t.prio]||'Mittel');
-      if(t.shared)meta.push('gemeinsam');else if(t.owner!==me)meta.push(who(t.owner));
+      if(t.shared)meta.push('alle');else if(t.owner!==me)meta.push(who(t.owner));
       if(t.repeat)meta.push('↻ '+REP[t.repeat]);
       var m=h('small',null);
       meta.forEach(function(x,i){if(i)m.append(' · ');m.append(x)});
@@ -780,7 +780,7 @@ details.rcp li.it{padding:9px 2px}
     var f=h('select',{'aria-label':'Für'});
     f.append(h('option',{value:'me'},'Mich'));
     others().forEach(function(id){f.append(h('option',{value:id},names[id]||'Partner:in'))});
-    f.append(h('option',{value:'shared'},'Gemeinsam'));
+    f.append(h('option',{value:'shared'},'Alle'));
     var cur=t.shared?'shared':(t.owner===me?'me':t.owner);
     if(!Array.prototype.some.call(f.options,function(o){return o.value===cur}))f.append(h('option',{value:cur},names[cur]||'Andere Person'));
     f.value=cur;
@@ -821,7 +821,7 @@ details.rcp li.it{padding:9px 2px}
         h('span',{class:'hint',style:'margin:0'},n+' offen')));
     });
     box.append(h('p',{class:'hint',style:'margin-bottom:0'},oth.length
-      ?'Gemeinsame To-dos sehen und erledigen alle. Oben wählst du, wessen To-dos du siehst. Mit „für“ beim Anlegen weist du eine Aufgabe einer Person zu.'
+      ?'To-dos für „Alle“ sehen und erledigen beide. Oben wählst du, wessen To-dos du siehst. Mit „für“ beim Anlegen weist du eine Aufgabe einer Person zu.'
       :'Noch niemand sonst. Link teilen: Einstellungen → Teilen.'));
   }
   function renderRem(){
