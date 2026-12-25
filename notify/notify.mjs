@@ -23,7 +23,7 @@ const names = {};
 memSnap.forEach(d => { if (d.data().name) names[d.id] = d.data().name; });
 const todos = todoSnap.docs.map(d => d.data());
 
-const { out, dueDay } = plan(todos, Object.keys(subDocs), names, meta, new Date());
+const { out, dueDay, dueDone } = plan(todos, Object.keys(subDocs), names, meta, new Date());
 
 let sent = 0;
 for (const [uid, msgs] of Object.entries(out)) {
@@ -37,5 +37,5 @@ for (const [uid, msgs] of Object.entries(out)) {
     }
   }
 }
-await metaRef.set({ lastRun: started, dueDay });
+await metaRef.set({ lastRun: started, dueDay, dueDone });
 console.log(`Fertig: ${sent} Nachricht(en), ${Object.keys(subDocs).length} Gerät(e).`);

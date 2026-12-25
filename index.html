@@ -315,7 +315,7 @@ details.rcp li.it{padding:9px 2px}
   <h2>Benachrichtigungen</h2>
   <div class="card">
     <div class="row"><button id="pn-btn" class="pri">Einschalten</button></div>
-    <p class="hint" id="pn-info">Erinnerung am Fälligkeitstag und wenn dir jemand ein To-do zuweist.</p>
+    <p class="hint" id="pn-info">Übersicht offener To-dos um 8 und 12 Uhr und bei neuen Zuweisungen.</p>
   </div>
 
   <h2>Mit deiner Frau teilen</h2>
@@ -1360,7 +1360,7 @@ details.rcp li.it{padding:9px 2px}
     var sub=null;try{sub=await pnSub()}catch(e){}
     var on=!!sub&&Notification.permission==='granted';
     b.textContent=on?'Ausschalten':'Einschalten';b.className=on?'ghost':'pri';
-    i.textContent=on?'Eingeschaltet. Du bekommst eine Nachricht am Fälligkeitstag (ab 8 Uhr) und bei neuen Zuweisungen.':'Erinnerung am Fälligkeitstag und wenn dir jemand ein To-do zuweist.';
+    i.textContent=on?'Eingeschaltet. Übersicht um 8 und 12 Uhr und Nachricht bei neuen Zuweisungen.':'Übersicht offener To-dos um 8 und 12 Uhr und bei neuen Zuweisungen.';
     if(on&&!pnSent&&db&&me){pnSent=true;try{await pnStore(sub)}catch(e){}}
   }
   async function pnToggle(){

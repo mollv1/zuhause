@@ -23,17 +23,20 @@ export function plan(todos, subs, names, meta, now) {
     for (const u of to) add(u, { title: t.shared ? `${who}: für Alle` : `${who} hat dir etwas zugewiesen`, body: cut(t.text || '', 120), tag: 'a-' + t.id });
   }
 
-  // 2) Fällig, einmal pro Tag ab 8 Uhr
-  let dueSent = false;
-  if (z.hour >= 8 && meta.dueDay !== z.day) {
-    dueSent = true;
+  // 2) Übersicht um 8 und um 12 Uhr: fällig, überfällig und offen ohne Datum
+  const SLOTS = [8, 12];
+  let done = meta.dueDay === z.day ? (meta.dueDone || [8]) : [];
+  const pending = SLOTS.filter(h => z.hour >= h && !done.includes(h));
+  if (pending.length) {
+    done = [...new Set([...done, ...SLOTS.filter(h => z.hour >= h)])];
     for (const u of subs) {
-      const mine = open.filter(t => t.due && t.due <= z.day && (t.owner === u || t.shared));
+      const mine = open.filter(t => (t.owner === u || t.shared) && (!t.due || t.due <= z.day))
+        .sort((p, q) => (p.due || '9999').localeCompare(q.due || '9999'));
       if (!mine.length) continue;
-      const late = mine.filter(t => t.due < z.day).length;
+      const late = mine.filter(t => t.due && t.due < z.day).length;
       const list = mine.slice(0, 3).map(t => t.text).join(', ') + (mine.length > 3 ? ` +${mine.length - 3}` : '');
-      add(u, { title: mine.length === 1 ? 'Heute fällig' : `${mine.length} To-dos fällig`, body: cut(list + (late ? ` (${late} überfällig)` : ''), 140), tag: 'due-' + z.day });
+      add(u, { title: mine.length === 1 ? '1 To-do offen' : `${mine.length} To-dos offen`, body: cut(list + (late ? ` (${late} überfällig)` : ''), 140), tag: 'due-' + z.day + '-' + z.hour });
     }
   }
-  return { out, dueDay: dueSent ? z.day : meta.dueDay || null };
+  return { out, dueDay: z.day, dueDone: done };
 }
