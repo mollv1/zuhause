@@ -168,7 +168,17 @@ public class WidgetTest {
         w.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
         w.layout(0, 0, W, H);
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
-        w.draw(new Canvas(bmp));
+        // Buntes Hintergrundbild, um die Durchsicht und die Lesbarkeit zu beurteilen
+        Canvas canvas = new Canvas(bmp);
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setShader(new android.graphics.LinearGradient(0, 0, W, H, new int[]{0xff2e8b57, 0xfff4a460, 0xff20344f}, null, android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawPaint(paint);
+        paint.setShader(null);
+        paint.setColor(0xffffffff);
+        canvas.drawCircle(420, 420, 130, paint);
+        paint.setColor(0xff101010);
+        canvas.drawCircle(150, 640, 110, paint);
+        w.draw(canvas);
         File dir = new File("build/shots");
         assertFalse(!dir.exists() && !dir.mkdirs());
         try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) { bmp.compress(Bitmap.CompressFormat.PNG, 100, o); }

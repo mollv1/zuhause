@@ -10,7 +10,9 @@ android {
         versionName "1.${System.getenv('VERSION_CODE') ?: '0'}"
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    testOptions { unitTests { includeAndroidResources = true } }
+    testOptions { unitTests { includeAndroidResources = true
+        // Google-Spiegel, weil Maven Central Downloads von GitHub zeitweise ablehnt
+        all { systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2" } }  }
     lint { checkReleaseBuilds = false }
 }
 dependencies {
