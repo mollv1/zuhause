@@ -615,13 +615,12 @@ details.rcp li.it{padding:9px 2px}
   }
   function updateSug(){
     var t=curToken(),box=$('#s-sug');box.replaceChildren();
-    var list=t.tok?sugFor(t.tok):[];
+    var list=t.tok?sugFor(t.tok).filter(function(o){return o.l.toLowerCase()!==t.tok.toLowerCase()}):[];
     box.hidden=!list.length;$('#s-rec').hidden=!!t.tok;
     list.forEach(function(o){
       box.append(h('button',{class:'chip',onclick:function(){
         var c=curToken(),inp=$('#s-text');
-        if(!c.more){addShop(o.l);inp.value=''}else inp.value=c.head+' '+o.l+', ';
-        inp.focus();updateSug();
+        if(!c.more){inp.value=o.l;updateSug();$('#s-qty').focus()}else{inp.value=c.head+' '+o.l+', ';inp.focus();updateSug()}
       }},o.l));
     });
   }
@@ -678,7 +677,7 @@ details.rcp li.it{padding:9px 2px}
     });
     rec=rec.slice(0,8);
     var c=$('#s-chips');c.replaceChildren();
-    rec.forEach(function(s){c.append(h('button',{class:'chip',onclick:function(){addShop(s)}},'+ '+s))});
+    rec.forEach(function(s){c.append(h('button',{class:'chip',onclick:function(){$('#s-text').value=s;updateSug();$('#s-qty').focus()}},s))});
     $('#s-rec-h').textContent=rec.length?'Zuletzt gekauft':'Hier erscheinen später deine zuletzt gekauften Artikel.';
     updateSug();buildCat();
   }
