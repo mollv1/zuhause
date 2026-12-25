@@ -11,6 +11,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Liest die offenen Einträge über die REST-Schnittstelle von Firebase. */
 final class Api {
@@ -25,7 +28,11 @@ final class Api {
 
     static final class Session { String uid, email, idToken, refreshToken; }
 
-    static Session login(String refreshToken) throws IOException, JSONException {
+    private static Session cached;
+    private static long cachedAt;
+
+    static synchronized Session login(String refreshToken) throws IOException, JSONException {
+        if (cached != null && cached.refreshToken.equals(refreshToken) && System.currentTimeMillis() - cachedAt < 50 * 60_000L) return cached;
         String body = "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8");
         JSONObject r;
         try {
@@ -43,6 +50,8 @@ final class Api {
             byte[] claims = android.util.Base64.decode(p[1], android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
             s.email = new JSONObject(new String(claims, StandardCharsets.UTF_8)).optString("email", "");
         }
+        cached = s;
+        cachedAt = System.currentTimeMillis();
         return s;
     }
 
@@ -58,6 +67,28 @@ final class Api {
 
     private static JSONArray query(Session s, String q) throws IOException, JSONException {
         return parse(post(DB + ":runQuery", "application/json", q, s.idToken));
+    }
+
+    /** Name eines Dokuments, wie ihn die Schreibzugriffe brauchen. */
+    static String name(String coll, String id) {
+        return DB.substring(DB.indexOf("projects/")) + "/" + coll + "/" + id;
+    }
+
+    /** Liest Dokumente im Firestore-Format. Fehlende sind im Ergebnis nicht enthalten. */
+    static Map<String, JSONObject> get(Session s, String... names) throws IOException, JSONException {
+        JSONArray r = new JSONArray(post(DB + ":batchGet", "application/json",
+                new JSONObject().put("documents", new JSONArray(Arrays.asList(names))).toString(), s.idToken));
+        Map<String, JSONObject> m = new HashMap<>();
+        for (int i = 0; i < r.length(); i++) {
+            JSONObject f = r.getJSONObject(i).optJSONObject("found");
+            if (f != null) m.put(f.getString("name"), f);
+        }
+        return m;
+    }
+
+    /** Schreibt alles zusammen oder nichts. */
+    static void commit(Session s, JSONArray writes) throws IOException, JSONException {
+        post(DB + ":commit", "application/json", new JSONObject().put("writes", writes).toString(), s.idToken);
     }
 
     /** Wandelt die Antwort von Firestore in einfache Objekte um. */
@@ -82,7 +113,7 @@ final class Api {
         return out;
     }
 
-    private static final class HttpException extends IOException {
+    static final class HttpException extends IOException {
         final int code;
         HttpException(int code) { super("HTTP " + code); this.code = code; }
     }

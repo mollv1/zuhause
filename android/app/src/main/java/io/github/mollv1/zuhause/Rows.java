@@ -12,7 +12,7 @@ import java.util.Map;
 
 /** Baut aus den Einträgen die Zeilen des Widgets. Gleiche Regeln wie in der Web-App. */
 final class Rows {
-    /** Zeile: {k: head|item, t: Text, s: Zusatz, w: überfällig, v: einkauf|todos} */
+    /** Zeile: {k: head|item, t: Text, s: Zusatz, w: überfällig, v: einkauf|todos, id, d: abgehakt, n: ID der Wiederholung} */
     static JSONArray build(JSONArray shopping, JSONArray todos, JSONArray lists, String uid, String today) throws JSONException {
         JSONArray out = new JSONArray();
 
@@ -33,8 +33,8 @@ final class Rows {
         }
         for (Map.Entry<String, List<JSONObject>> e : by.entrySet()) {
             if (e.getValue().isEmpty()) continue;
-            out.put(row("head", names.get(e.getKey()) + " (" + e.getValue().size() + ")", "", false, "einkauf"));
-            for (JSONObject i : e.getValue()) out.put(row("item", i.optString("text"), qty(i), false, "einkauf"));
+            out.put(row("head", names.get(e.getKey()), "", false, "einkauf"));
+            for (JSONObject i : e.getValue()) out.put(row("item", i.optString("text"), qty(i), false, "einkauf").put("id", i.optString("id")));
         }
 
         // To-dos: meine und die für alle
@@ -43,12 +43,36 @@ final class Rows {
             if (!t.optBoolean("archived") && (uid.equals(t.optString("owner")) || t.optBoolean("shared"))) mine.add(t);
         mine.sort(Comparator.<JSONObject, String>comparing(t -> t.optString("due").isEmpty() ? "9999" : t.optString("due"))
                 .thenComparingInt(t -> t.optInt("prio", 2)).thenComparingLong(t -> t.optLong("ts")));
-        if (!mine.isEmpty()) out.put(row("head", "To-dos (" + mine.size() + ")", "", false, "todos"));
+        if (!mine.isEmpty()) out.put(row("head", "To-dos", "", false, "todos"));
         for (JSONObject t : mine) {
             String due = t.optString("due");
-            out.put(row("item", t.optString("text"), due(due, today), !due.isEmpty() && due.compareTo(today) < 0, "todos"));
+            out.put(row("item", t.optString("text"), due(due, today), !due.isEmpty() && due.compareTo(today) < 0, "todos")
+                    .put("id", t.optString("id")));
         }
         return out;
+    }
+
+    /** Die Zeilen eines Widgets. Eine einzelne Überschrift, die nur den Titel wiederholt, fällt weg. */
+    static JSONArray of(JSONArray rows, String view) {
+        JSONArray out = new JSONArray();
+        int heads = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r == null || !view.equals(r.optString("v"))) continue;
+            if ("head".equals(r.optString("k"))) heads++;
+            out.put(r);
+        }
+        if (heads == 1 && ("todos".equals(view) || "Einkauf".equals(out.optJSONObject(0).optString("t")))) out.remove(0);
+        return out;
+    }
+
+    static int openCount(JSONArray rows, String view) {
+        int n = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r != null && view.equals(r.optString("v")) && "item".equals(r.optString("k")) && !r.optBoolean("d")) n++;
+        }
+        return n;
     }
 
     private static String qty(JSONObject i) {

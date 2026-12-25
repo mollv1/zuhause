@@ -3,10 +3,16 @@
     android:id="@+id/row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="32dp"
+    android:minHeight="40dp"
     android:gravity="center_vertical"
-    android:paddingStart="16dp"
+    android:paddingStart="14dp"
     android:paddingEnd="16dp">
+    <ImageView
+        android:id="@+id/check"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="10dp"
+        android:src="@drawable/ic_open" />
     <TextView
         android:id="@+id/text"
         android:layout_width="0dp"

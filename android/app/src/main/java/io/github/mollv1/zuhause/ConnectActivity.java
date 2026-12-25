@@ -55,15 +55,20 @@ public class ConnectActivity extends Activity {
             runOnUiThread(() -> {
                 text.setText(m);
                 AppWidgetManager am = getSystemService(AppWidgetManager.class);
-                if (good && !Widget.exists(this) && am.isRequestPinAppWidgetSupported()) {
-                    button.setText("Widget auf den Startbildschirm legen");
-                    button.setOnClickListener(v -> {
-                        am.requestPinAppWidget(new ComponentName(this, Widget.class), null, null);
-                        button.setText("Schliessen");
-                        button.setOnClickListener(w -> finish());
-                    });
+                if (good && am.isRequestPinAppWidgetSupported()) {
+                    pin(box, am, "Widget «Einkauf» hinzufügen", Widget.class);
+                    pin(box, am, "Widget «To-dos» hinzufügen", TodoWidget.class);
                 }
             });
         }).start();
+    }
+
+    private void pin(LinearLayout box, AppWidgetManager am, String label, Class<?> widget) {
+        ComponentName n = new ComponentName(this, widget);
+        if (am.getAppWidgetIds(n).length > 0) return;
+        Button b = new Button(this);
+        b.setText(label);
+        b.setOnClickListener(v -> am.requestPinAppWidget(n, null, null));
+        box.addView(b, box.getChildCount() - 1);
     }
 }

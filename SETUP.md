@@ -107,11 +107,11 @@ Hinweise: GitHub schaltet Zeitpläne ab, wenn das Repository 60 Tage lang keine 
 
 ## Android-App mit Widget
 
-Der Ordner `android` enthält eine kleine Hülle, die diese Web-App im Vollbild öffnet, und ein Widget für Einkaufsliste und offene To-dos. Änderungen an der Web-App erscheinen darin von selbst. Eine neue APK braucht es nur, wenn sich der Ordner `android` ändert.
+Der Ordner `android` enthält eine kleine Hülle, die diese Web-App im Vollbild öffnet, und zwei Widgets, eines für die Einkaufslisten und eines für offene To-dos. Ein Tipp auf einen Eintrag hakt ihn ab, ein zweiter macht es rückgängig. Änderungen an der Web-App erscheinen darin von selbst. Eine neue APK braucht es nur, wenn sich der Ordner `android` ändert.
 
 1. APK auf dem Android-Handy öffnen und installieren (Android fragt nach der Erlaubnis für «Unbekannte Apps»).
 2. App öffnen, anmelden, dann Einstellungen > Widget > **Widget verbinden**.
-3. Widget auf den Startbildschirm legen. Es aktualisiert sich etwa alle 15 bis 30 Minuten, kurz nach dem Benutzen der App oder über das Pfeil-Symbol.
+3. Widgets auf den Startbildschirm legen. Sie aktualisieren sich etwa alle 15 bis 30 Minuten, kurz nach dem Benutzen der App oder über das Pfeil-Symbol.
 
 Damit oben keine Adresszeile erscheint, muss `https://mollv1.github.io/.well-known/assetlinks.json` den Fingerabdruck der App enthalten (Repository `mollv1.github.io`).
 

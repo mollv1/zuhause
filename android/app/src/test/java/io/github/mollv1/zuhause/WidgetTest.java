@@ -58,8 +58,8 @@ public class WidgetTest {
             JSONObject o = r.getJSONObject(i);
             got.append(o.getString("t")).append('|').append(o.getString("s")).append(o.getBoolean("w") ? "!" : "").append('\n');
         }
-        assertEquals("Einkauf (3)|\nHafermilch|2 l\nTofu|\nMehl|1,5 kg\nBaumarkt (1)|\nSchrauben|\n"
-                + "To-dos (3)|\nAltglas wegbringen|24.12.!\nRechnung bezahlen|heute\nOhne Datum|\n", got.toString());
+        assertEquals("Einkauf|\nHafermilch|2 l\nTofu|\nMehl|1,5 kg\nBaumarkt|\nSchrauben|\n"
+                + "To-dos|\nAltglas wegbringen|24.12.!\nRechnung bezahlen|heute\nOhne Datum|\n", got.toString());
     }
 
     @Test
@@ -68,20 +68,78 @@ public class WidgetTest {
         assertEquals(0, Rows.build(none, none, none, "ich", "2026-12-25").length());
     }
 
+    /** Wiederkehrendes To-do im Firestore-Format. */
+    private static JSONObject todo(boolean done, boolean spawned) throws Exception {
+        return new JSONObject("{\"updateTime\":\"T\",\"fields\":{" + String.join(",", s("text", "Abfall"), s("owner", "ich"), b("shared", true),
+                n("prio", 1), s("list", "todos"), s("due", "2026-12-11"), s("repeat", "w"), b("done", done), b("spawned", spawned)) + "}}");
+    }
+    private static JSONObject op(boolean done) throws Exception {
+        return new JSONObject().put("c", "todos").put("id", "a").put("done", done).put("at", 5).put("n", "b");
+    }
+
     @Test
-    public void rendersLight() throws Exception { render("widget-hell"); }
+    public void tickingARepeatingTodoCreatesTheNextOne() throws Exception {
+        JSONArray w = Toggle.writes(todo(false, false), false, op(true), "ich", "2026-12-25");
+        assertEquals(2, w.length());
+        JSONObject f = w.getJSONObject(0).getJSONObject("update").getJSONObject("fields");
+        assertTrue(f.getJSONObject("done").getBoolean("booleanValue"));
+        assertTrue(f.getJSONObject("spawned").getBoolean("booleanValue"));
+        assertEquals("ich", f.getJSONObject("doneBy").getString("stringValue"));
+        assertEquals("T", w.getJSONObject(0).getJSONObject("currentDocument").getString("updateTime"));
+        JSONObject next = w.getJSONObject(1).getJSONObject("update").getJSONObject("fields");
+        assertEquals("2026-12-25", next.getJSONObject("due").getString("stringValue"));
+        assertEquals("b", next.getJSONObject("id").getString("stringValue"));
+        assertFalse(next.getJSONObject("done").getBoolean("booleanValue"));
+    }
+
+    @Test
+    public void tickingDoesNotRepeatTwiceAndUndoRemovesTheNextOne() throws Exception {
+        assertEquals(0, Toggle.writes(todo(true, true), false, op(true), "ich", "2026-12-25").length());
+        assertEquals(1, Toggle.writes(todo(false, true), false, op(true), "ich", "2026-12-25").length());
+        JSONArray w = Toggle.writes(todo(true, true), true, op(false), "ich", "2026-12-25");
+        assertEquals(2, w.length());
+        assertTrue(w.getJSONObject(1).getString("delete").endsWith("/todos/b"));
+    }
+
+    @Test
+    public void nextDueIsNeverInThePast() {
+        assertEquals("2026-12-26", Toggle.nextDue("", "d", "2026-12-25"));
+        assertEquals("2026-12-26", Toggle.nextDue("2026-12-25", "d", "2026-12-25"));
+        assertEquals("2027-01-10", Toggle.nextDue("2026-10-10", "m", "2026-12-25"));
+    }
+
+    @Test
+    public void tapTicksAndSecondTapUndoes() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Store.prefs(c).edit().putString(Store.ROWS, sample().toString()).commit();
+        assertTrue(Toggle.tap(c, Widget.TODOS, "1"));
+        JSONArray rows = new JSONArray(Store.prefs(c).getString(Store.ROWS, ""));
+        assertEquals(2, Rows.openCount(rows, Widget.TODOS));
+        assertEquals(4, Rows.openCount(rows, Widget.SHOP));
+        assertTrue(Toggle.tap(c, Widget.TODOS, "1"));
+        assertEquals(3, Rows.openCount(new JSONArray(Store.prefs(c).getString(Store.ROWS, "")), Widget.TODOS));
+        JSONArray ops = new JSONArray(Store.prefs(c).getString(Store.OPS, ""));
+        assertTrue(ops.getJSONObject(0).getBoolean("done"));
+        assertFalse(ops.getJSONObject(1).getBoolean("done"));
+        assertEquals(ops.getJSONObject(0).getString("n"), ops.getJSONObject(1).getString("n"));
+        assertFalse(Toggle.tap(c, Widget.TODOS, "gibtsnicht"));
+    }
+
+    @Test
+    public void rendersLight() throws Exception { render("einkauf-hell", Widget.SHOP); }
 
     @Test
     @Config(sdk = 34, qualifiers = "w360dp-h700dp-night-xhdpi")
-    public void rendersDark() throws Exception { render("widget-dunkel"); }
+    public void rendersDark() throws Exception { render("todos-dunkel", Widget.TODOS); }
 
-    private void render(String name) throws Exception {
+    private void render(String name, String view) throws Exception {
         Context c = RuntimeEnvironment.getApplication();
         Store.prefs(c).edit().putString(Store.TOKEN, "x").putString(Store.ROWS, sample().toString())
                 .putLong(Store.TIME, System.currentTimeMillis()).commit();
-        View w = Widget.views(c).apply(c, new FrameLayout(c));
+        assertTrue(Toggle.tap(c, view, view.equals(Widget.SHOP) ? "1" : "4"));
+        View w = Widget.views(c, view).apply(c, new FrameLayout(c));
         // Die Zeilen liefert auf dem Handy der RowsService, hier werden sie direkt eingesetzt.
-        RowsService.Factory f = new RowsService.Factory(c);
+        RowsService.Factory f = new RowsService.Factory(c, view);
         f.onDataSetChanged();
         assertTrue(f.getCount() > 0);
         w.findViewById(R.id.empty).setVisibility(View.GONE);

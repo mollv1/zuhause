@@ -3,7 +3,8 @@
     <string name="app_name">Mollet</string>
     <string name="start_url" translatable="false">https://mollv1.github.io/zuhause/?app=android#einkauf</string>
     <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://mollv1.github.io\"}}]</string>
-    <string name="widget_name">Einkauf und To-dos</string>
+    <string name="widget_name">Einkauf</string>
+    <string name="widget_todos">To-dos</string>
     <string name="connect_title">Widget verbinden</string>
     <string name="refresh">Aktualisieren</string>
 </resources>
