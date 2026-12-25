@@ -1408,15 +1408,29 @@ details.rcp li.it{padding:9px 2px}
   function pnOk(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
   async function pnSub(){var reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
   async function pnStore(sub){if(db&&me)await db.doc('push/'+me).set({id:me,sub:JSON.parse(JSON.stringify(sub)),ts:Date.now()})}
+  /* Nach einem Wechsel der installierten App ist die alte Anmeldung ungültig. War sie an, erneuern oder darauf hinweisen. */
+  var PNK='zuhause-push',pnTried=false;
+  function pnWant(on){try{on?localStorage.setItem(PNK,'1'):localStorage.removeItem(PNK)}catch(e){}}
+  async function pnRepair(){
+    if(pnTried||!db||!me||!pnOk())return;
+    var want=false;try{want=localStorage.getItem(PNK)==='1'}catch(e){}
+    if(!want)return;
+    pnTried=true;
+    if(Notification.permission==='granted'){
+      var reg=await navigator.serviceWorker.ready;
+      await pnStore(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)}));pnSent=true;
+    }else toast('Benachrichtigungen sind aus. Schalte sie in den Einstellungen wieder ein.',null,6000);
+  }
   async function pnRefresh(){
     var b=$('#pn-btn'),i=$('#pn-info');if(!b)return;
     if(!pnOk()){b.hidden=true;i.textContent='Dieses Gerät unterstützt keine Benachrichtigungen. Installiere die App auf dem Startbildschirm.';return}
     b.hidden=false;
     if(Notification.permission==='denied'){b.hidden=true;i.textContent='Benachrichtigungen sind blockiert. Erlaube sie in den Android-Einstellungen für diese App.';return}
-    var sub=null;try{sub=await pnSub()}catch(e){}
+    var sub=null;try{sub=await pnSub();if(!sub){await pnRepair();sub=await pnSub()}}catch(e){}
     var on=!!sub&&Notification.permission==='granted';
     b.textContent=on?'Ausschalten':'Einschalten';b.className=on?'ghost':'pri';
     i.textContent=on?'Eingeschaltet. Übersicht um 8 und 12 Uhr und Nachricht bei neuen Zuweisungen.':'Übersicht offener To-dos um 8 und 12 Uhr und bei neuen Zuweisungen.';
+    if(on)pnWant(true);
     if(on&&!pnSent&&db&&me){pnSent=true;try{await pnStore(sub)}catch(e){}}
   }
   async function pnToggle(){
@@ -1425,14 +1439,14 @@ details.rcp li.it{padding:9px 2px}
       var sub=await pnSub();
       if(sub&&Notification.permission==='granted'){
         await sub.unsubscribe();try{if(db&&me)await db.doc('push/'+me).delete()}catch(e){}
-        pnSent=false;toast('Benachrichtigungen aus');
+        pnSent=false;pnWant(false);toast('Benachrichtigungen aus');
       }else{
         if(!db||!me){toast('Bitte zuerst anmelden');b.disabled=false;return}
         var p=await Notification.requestPermission();
         if(p!=='granted'){toast('Nicht erlaubt');pnRefresh();b.disabled=false;return}
         var reg=await navigator.serviceWorker.ready;
         sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
-        await pnStore(sub);pnSent=true;toast('Benachrichtigungen an');
+        await pnStore(sub);pnSent=true;pnWant(true);toast('Benachrichtigungen an');
       }
     }catch(e){toast('Hat nicht geklappt: '+(e&&e.message||e),null,4000)}
     b.disabled=false;pnRefresh();

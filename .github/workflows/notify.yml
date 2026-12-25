@@ -1,8 +1,14 @@
 name: Benachrichtigungen
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # Bewusst krumme Minuten: zur vollen und Viertelstunde lässt GitHub Zeitpläne oft aus
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      test:
+        description: 'Testnachricht an alle angemeldeten Handys schicken'
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -21,6 +27,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          TEST: ${{ inputs.test }}
       # Hält das Repository aktiv, damit GitHub den Zeitplan nicht nach 60 Tagen abschaltet.
       - name: Aktiv halten
         run: |

@@ -23,7 +23,10 @@ const names = {};
 memSnap.forEach(d => { if (d.data().name) names[d.id] = d.data().name; });
 const todos = todoSnap.docs.map(d => d.data());
 
-const { out, dueDay, dueDone } = plan(todos, Object.keys(subDocs), names, meta, new Date());
+const test = process.env.TEST === 'true';
+const { out, dueDay, dueDone } = test
+  ? { out: Object.fromEntries(Object.keys(subDocs).map(u => [u, [{ title: 'Test', body: 'Die Benachrichtigungen funktionieren.', tag: 'test' }]])) }
+  : plan(todos, Object.keys(subDocs), names, meta, new Date());
 
 let sent = 0;
 for (const [uid, msgs] of Object.entries(out)) {
@@ -37,5 +40,9 @@ for (const [uid, msgs] of Object.entries(out)) {
     }
   }
 }
-await metaRef.set({ lastRun: started, dueDay, dueDone });
+if (!test) {
+  // Kam gar nichts an, etwa weil ein Handy neu angemeldet werden muss, bleibt die Übersicht offen
+  const lost = sent === 0 && Object.keys(out).length > 0;
+  await metaRef.set(lost ? { ...meta, lastRun: meta.lastRun || started } : { lastRun: started, dueDay, dueDone });
+}
 console.log(`Fertig: ${sent} Nachricht(en), ${Object.keys(subDocs).length} Gerät(e).`);
