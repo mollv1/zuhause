@@ -1028,6 +1028,22 @@ details.rcp li.it{padding:9px 2px}
     }
     go(false,false);
   }
+  function findShopName(lat,lng,done){
+    var q='[out:json][timeout:8];(node(around:70,'+lat+','+lng+')[shop][name];way(around:70,'+lat+','+lng+')[shop][name];);out tags center 15;';
+    if(typeof fetch!=='function'){done(null);return}
+    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){ctl&&ctl.abort()},7000);
+    fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl?ctl.signal:undefined})
+      .then(function(r){return r.json()}).then(function(j){
+        clearTimeout(tm);var best=null,bd=1e9;
+        (j.elements||[]).forEach(function(e){
+          var la=e.lat||(e.center&&e.center.lat),lo=e.lon||(e.center&&e.center.lon);if(la==null)return;
+          var dd=dist(lat,lng,la,lo),t=e.tags||{};
+          if(/supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store/.test(t.shop||''))dd-=40;
+          if(dd<bd){bd=dd;best=t.name}
+        });
+        done(best);
+      }).catch(function(){clearTimeout(tm);done(null)});
+  }
   function startShopping(){
     var btn=$('#st-go');btn.disabled=true;
     getPos(function(c){
@@ -1039,7 +1055,12 @@ details.rcp li.it{padding:9px 2px}
         toast('Einkauf bei '+best.name);
       }else{
         var id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),nm='Laden '+(S.stores.length+1);
-        save('stores',{id:id,name:nm,lat:c.latitude,lng:c.longitude,by:me,ts:Date.now()});
+        var st={id:id,name:nm,lat:c.latitude,lng:c.longitude,by:me,ts:Date.now()};
+        save('stores',st);
+        findShopName(c.latitude,c.longitude,function(n){
+          var cur=storeById(id);
+          if(n&&cur&&cur.name===nm){cur.name=n.slice(0,40);save('stores',cur);toast('Laden erkannt: '+cur.name);renderStores();renderShop()}
+        });
         SS.cur=id;SS.last=id;SS.act=Date.now();saveSS();
         toast('Neuer Laden gespeichert: '+nm+'. Unter „Läden“ kannst du ihn umbenennen.',null,4500);
       }
