@@ -231,12 +231,8 @@ details.rcp li.it{padding:9px 2px}
 
 <section id="v-einkauf">
   <div class="pills" id="s-pills"></div>
-  <button type="button" class="chip" id="st-btn" style="display:flex;gap:6px;align-items:center;margin:2px 0 0"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="st-lbl">Laden</span></button>
-  <div class="card" id="st-panel" hidden>
-    <div id="st-list"></div>
-    <div class="row" style="margin-top:8px"><input type="text" id="st-name" maxlength="40" placeholder="Name des Ladens" autocomplete="off" aria-label="Name des Ladens"><button id="st-save" class="pri" type="button">Hier speichern</button></div>
-    <button class="ghost" id="st-detect" type="button" style="padding-left:0">Standort prüfen</button>
-  </div>
+  <div class="row" style="margin:4px 0 0"><button type="button" class="pri" id="st-go" style="flex:1;display:flex;gap:8px;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="st-lbl">Jetzt einkaufen</span></button><button type="button" class="ghost" id="st-btn">Läden</button></div>
+  <div class="card" id="st-panel" hidden><div id="st-list"></div><p class="hint" id="st-none" style="margin:0">Noch kein Laden gespeichert.</p></div>
   <div class="pm" id="s-pm" hidden></div>
   <div class="card">
     <div class="row">
@@ -646,7 +642,7 @@ details.rcp li.it{padding:9px 2px}
   }
   /* Reihenfolge aus dem Abhaken lernen */
   function learnOrder(){
-    var ticks=S.shopping.filter(function(i){return i.doneAt&&inList('shopping',i)&&(!curStore||i.store===curStore)}).sort(function(a,b){return a.doneAt-b.doneAt});
+    var ticks=S.shopping.filter(function(i){return i.doneAt&&inList('shopping',i)&&(!orderStore()||i.store===orderStore())}).sort(function(a,b){return a.doneAt-b.doneAt});
     var trips=[],cur2=[];
     ticks.forEach(function(i){
       if(cur2.length&&i.doneAt-cur2[cur2.length-1].doneAt>30*60*1000){trips.push(cur2);cur2=[]}
@@ -693,7 +689,8 @@ details.rcp li.it{padding:9px 2px}
       if(editing&&editing.coll==='shopping'&&editing.id===i.id){ul.append(editorShop(i));return}
       ul.append(h('li',{class:'it'+(i.done?' done':'')},
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!i.done),'aria-label':i.text,onclick:function(){
-          var nd=!i.done,up=Object.assign({},i,{done:nd,doneAt:nd?Date.now():null,store:nd?(curStore||null):null});
+          var nd=!i.done,up=Object.assign({},i,{done:nd,doneAt:nd?Date.now():null,store:nd?(activeStore()||null):null});
+          if(nd&&activeStore()){SS.act=Date.now();saveSS()}
           if(nd&&prefs.autoHide){up.archived=true;toast('Abgehakt',function(){save('shopping',Object.assign({},i,{done:false,doneAt:null,archived:false}))},4000)}
           save('shopping',up);
         }},'✓'),
@@ -1008,9 +1005,11 @@ details.rcp li.it{padding:9px 2px}
   $('#rem').addEventListener('click',function(){location.hash='#todos'});
 
   /* ---------- Läden und Standort ---------- */
-  var STK='zuhause-store-v1',curStore='';
-  try{curStore=localStorage.getItem(STK)||''}catch(e){}
-  function setStore(id){curStore=id||'';try{localStorage.setItem(STK,curStore)}catch(e){}renderStores();renderShop()}
+  var STK='zuhause-store-v2',SS={cur:'',last:'',act:0},SESSION=2*3600*1000;
+  try{var ss0=JSON.parse(localStorage.getItem(STK)||'null');if(ss0)SS=Object.assign(SS,ss0)}catch(e){}
+  function saveSS(){try{localStorage.setItem(STK,JSON.stringify(SS))}catch(e){}}
+  function activeStore(){return SS.cur&&Date.now()-SS.act<SESSION&&storeById(SS.cur)?SS.cur:''}
+  function orderStore(){var a=activeStore();return a||(storeById(SS.last)?SS.last:'')}
   function storeById(id){return S.stores.filter(function(x){return x.id===id})[0]}
   function dist(a,b,c,d2){
     var R=6371000,r=Math.PI/180,dl=(c-a)*r,dn=(d2-b)*r;
@@ -1019,54 +1018,50 @@ details.rcp li.it{padding:9px 2px}
   }
   function getPos(cb,fail){
     if(!navigator.geolocation){fail&&fail('nogeo');return}
-    navigator.geolocation.getCurrentPosition(function(p){cb(p.coords)},function(e){fail&&fail(e&&e.code===1?'denied':'fail')},{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
+    navigator.geolocation.getCurrentPosition(function(p){cb(p.coords)},function(e){fail&&fail(e&&e.code===1?'denied':'fail')},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
   }
-  function detectStore(manual){
-    if(!S.stores.length){if(manual)toast('Speichere zuerst einen Laden');return}
+  function startShopping(){
+    var btn=$('#st-go');btn.disabled=true;
     getPos(function(c){
+      btn.disabled=false;
       var best=null,bd=1e9;
       S.stores.forEach(function(x){var dd=dist(c.latitude,c.longitude,x.lat,x.lng);if(dd<bd){bd=dd;best=x}});
-      if(best&&bd<=150){setStore(best.id);if(manual||best.id!==curStore)toast('Laden: '+best.name)}
-      else if(manual)toast('Kein gespeicherter Laden in der Nähe');
-    },function(why){if(manual)toast(why==='denied'?'Standort ist nicht erlaubt':'Standort nicht verfügbar')});
+      if(best&&bd<=150){
+        SS.cur=best.id;SS.last=best.id;SS.act=Date.now();saveSS();
+        toast('Einkauf bei '+best.name);
+      }else{
+        var id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),nm='Laden '+(S.stores.length+1);
+        save('stores',{id:id,name:nm,lat:c.latitude,lng:c.longitude,by:me,ts:Date.now()});
+        SS.cur=id;SS.last=id;SS.act=Date.now();saveSS();
+        toast('Neuer Laden gespeichert: '+nm+'. Unter „Läden“ kannst du ihn umbenennen.',null,4500);
+      }
+      renderStores();renderShop();
+    },function(why){btn.disabled=false;toast(why==='denied'?'Standort ist nicht erlaubt':'Standort nicht verfügbar',null,3000)});
   }
-  function autoDetect(){
-    if(!S.stores.length||!navigator.permissions||!navigator.permissions.query)return;
-    navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')detectStore(false)}).catch(function(){});
-  }
+  function endShopping(){SS.cur='';saveSS();toast('Einkauf beendet');renderStores();renderShop()}
   function renderStores(){
     var lbl=$('#st-lbl');if(!lbl)return;
-    var cs=curStore&&storeById(curStore);
-    if(curStore&&!cs&&S.stores.length)curStore='';
-    lbl.textContent=cs?cs.name:'Laden';
-    var box=$('#st-list');box.replaceChildren();
-    S.stores.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),'de')}).forEach(function(x){
-      var on=x.id===curStore,armed=false;
-      var pick=h('button',{type:'button',class:'chip'+(on?'':' has'),style:'opacity:1;'+(on?'background:var(--acc);color:var(--on-acc)':'')},(on?'✓ ':'')+x.name);
-      pick.addEventListener('click',function(){setStore(on?'':x.id)});
+    var a=activeStore(),x=a&&storeById(a);
+    lbl.textContent=x?x.name+' · Fertig':'Jetzt einkaufen';
+    var box=$('#st-list');if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+    box.replaceChildren();$('#st-none').hidden=S.stores.length>0;
+    S.stores.slice().sort(function(p,q){return String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
+      var armed=false,inp=h('input',{type:'text',maxlength:'40','aria-label':'Name des Ladens'});inp.value=x.name;
+      inp.addEventListener('change',function(){var n=inp.value.trim().slice(0,40);if(n&&n!==x.name)save('stores',Object.assign({},x,{name:n}))});
       var del=h('button',{type:'button',class:'ghost','aria-label':'Laden löschen'},'✕');
       del.addEventListener('click',function(){
         if(!armed){armed=true;del.textContent='Löschen?';setTimeout(function(){armed=false;del.textContent='✕'},3000);return}
         remove('stores',x.id);
       });
-      box.append(h('div',{class:'row',style:'justify-content:space-between;margin:2px 0'},pick,del));
+      box.append(h('div',{class:'row',style:'margin:4px 0'},inp,del));
     });
   }
   function buildStores(){
     $('#st-btn').addEventListener('click',function(){var p=$('#st-panel');p.hidden=!p.hidden});
-    $('#st-detect').addEventListener('click',function(){detectStore(true)});
-    $('#st-save').addEventListener('click',function(){
-      var n=$('#st-name').value.trim();
-      if(!n){toast('Bitte einen Namen eingeben');return}
-      getPos(function(c){
-        var id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-        save('stores',{id:id,name:n.slice(0,40),lat:c.latitude,lng:c.longitude,by:me,ts:Date.now()});
-        $('#st-name').value='';setStore(id);toast('Laden gespeichert');
-      },function(why){toast(why==='denied'?'Standort ist nicht erlaubt':'Standort nicht verfügbar')});
-    });
-    renderStores();autoDetect();
-    document.addEventListener('visibilitychange',function(){if(!document.hidden)autoDetect()});
+    $('#st-go').addEventListener('click',function(){if(activeStore())endShopping();else startShopping()});
+    renderStores();
   }
+
   /* ---------- Rezepte ---------- */
   function addShopNote(text,note){
     var pq=parseQty(note);
