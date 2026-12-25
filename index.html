@@ -326,6 +326,7 @@ details.rcp li.it{padding:9px 2px}
   <h2>Anzeige</h2>
   <div class="card">
     <label class="set-row"><input type="checkbox" id="p-grp"><span>Einkaufsliste nach Abteilungen sortieren<small>Obst, Gemüse, Brot usw. wie in einer typischen Ladenrunde.</small></span></label>
+    <label class="set-row"><input type="checkbox" id="p-learn"><span>Reihenfolge aus dem Einkauf lernen<small>Die Liste richtet sich nach der Reihenfolge, in der ihr abhakt.</small></span></label>
     <label class="set-row"><input type="checkbox" id="p-auto"><span>Abgehakte Artikel sofort ausblenden<small>Gilt nur auf diesem Gerät. Die Statistik bleibt erhalten.</small></span></label>
     <div class="set-row" style="align-items:center"><span>Darstellung<small>Automatisch folgt der Einstellung deines Handys.</small></span><select id="p-theme" aria-label="Darstellung"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
     <label class="set-row"><input type="checkbox" id="p-rem"><span>Erinnerung oben anzeigen<small>Zeigt fällige und überfällige To-dos beim Öffnen der App.</small></span></label>
@@ -411,8 +412,8 @@ details.rcp li.it{padding:9px 2px}
   var LS='zuhause-v1',CS='zuhause-cur-v1';
   var cur={shopping:DEF.shopping.id,todos:DEF.todos.id};
   var panel={shopping:null,todos:null};
-  var PF='zuhause-prefs2',prefs={autoHide:false,rem:true,group:true};
-  try{var pp0=JSON.parse(localStorage.getItem(PF)||'null');if(pp0){prefs.autoHide=!!pp0.autoHide;prefs.rem=pp0.rem!==false;prefs.group=pp0.group!==false}}catch(e){}
+  var PF='zuhause-prefs2',prefs={autoHide:false,rem:true,group:true,learn:true};
+  try{var pp0=JSON.parse(localStorage.getItem(PF)||'null');if(pp0){prefs.autoHide=!!pp0.autoHide;prefs.rem=pp0.rem!==false;prefs.group=pp0.group!==false;prefs.learn=pp0.learn!==false}}catch(e){}
 
   var $=function(s){return document.querySelector(s)};
   function h(tag,props){
@@ -637,10 +638,38 @@ details.rcp li.it{padding:9px 2px}
     });
     box.scrollTop=top;
   }
+  /* Reihenfolge aus dem Abhaken lernen */
+  function learnOrder(){
+    var ticks=S.shopping.filter(function(i){return i.doneAt&&inList('shopping',i)}).sort(function(a,b){return a.doneAt-b.doneAt});
+    var trips=[],cur2=[];
+    ticks.forEach(function(i){
+      if(cur2.length&&i.doneAt-cur2[cur2.length-1].doneAt>30*60*1000){trips.push(cur2);cur2=[]}
+      cur2.push(i);
+    });
+    if(cur2.length)trips.push(cur2);
+    var cat={},item={},nd=CAT.length,K=3;
+    trips.forEach(function(t){
+      if(t.length<4)return;
+      t.forEach(function(i,k){
+        var p=k/(t.length-1),c=catOf(i.text),n=String(i.text).toLowerCase().trim();
+        (cat[c]=cat[c]||{s:0,n:0});cat[c].s+=p;cat[c].n++;
+        (item[n]=item[n]||{s:0,n:0});item[n].s+=p;item[n].n++;
+      });
+    });
+    function dscore(c){var dp=catRank(c)/Math.max(1,nd-1),o=cat[c]||{s:0,n:0};return (o.s+K*dp)/(o.n+K)}
+    return {
+      dept:dscore,
+      item:function(text){
+        var o=item[String(text).toLowerCase().trim()]||{s:0,n:0},d=dscore(catOf(text));
+        return (o.s+d)/(o.n+1);
+      }
+    };
+  }
   function renderShop(){
     if(editBusy('#s-list'))return;
     var all=S.shopping.filter(function(i){return inList('shopping',i)&&!i.archived});
-    var open=all.filter(function(i){return !i.done}).sort(function(a,b){return a.ts-b.ts});
+    var L=prefs.learn?learnOrder():null;
+    var open=all.filter(function(i){return !i.done}).sort(function(a,b){return (L?L.item(a.text)-L.item(b.text):0)||a.ts-b.ts});
     var done=all.filter(function(i){return i.done}).sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0)});
     var ul=$('#s-list');ul.replaceChildren();
     if(!open.length&&!done.length)ul.append(h('li',{class:'empty'},'Die Liste ist leer. Füge oben etwas hinzu.'));
@@ -648,7 +677,7 @@ details.rcp li.it{padding:9px 2px}
     if(prefs.group){
       var gs={},order=[];
       open.forEach(function(i){var c=catOf(i.text);if(!gs[c]){gs[c]=[];order.push(c)}gs[c].push(i)});
-      order.sort(function(a,b){return catRank(a)-catRank(b)});
+      order.sort(function(a,b){return L?L.dept(a)-L.dept(b):catRank(a)-catRank(b)});
       order.forEach(function(c){seq.push({hdr:c});gs[c].forEach(function(i){seq.push(i)})});
       if(done.length)seq.push({hdr:'Abgehakt'});
     }else seq=open.slice();
@@ -1157,7 +1186,8 @@ details.rcp li.it{padding:9px 2px}
   }
   async function copyText(txt,ok){try{await navigator.clipboard.writeText(txt);toast(ok)}catch(e){toast('Kopieren nicht möglich')}}
   function buildSettings(){
-    $('#p-auto').checked=prefs.autoHide;$('#p-rem').checked=prefs.rem;$('#p-grp').checked=prefs.group;
+    $('#p-auto').checked=prefs.autoHide;$('#p-rem').checked=prefs.rem;$('#p-grp').checked=prefs.group;$('#p-learn').checked=prefs.learn;
+    $('#p-learn').addEventListener('change',function(e){prefs.learn=e.target.checked;savePrefs();renderShop()});
     $('#p-grp').addEventListener('change',function(e){prefs.group=e.target.checked;savePrefs();renderShop()});
     $('#p-auto').addEventListener('change',function(e){prefs.autoHide=e.target.checked;savePrefs()});
     $('#p-rem').addEventListener('change',function(e){prefs.rem=e.target.checked;savePrefs();renderRem()});
