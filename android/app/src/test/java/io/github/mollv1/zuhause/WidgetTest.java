@@ -97,10 +97,10 @@ public class WidgetTest {
         String me = s("owner", "ich");
         JSONArray todos = Api.parse("[" + String.join(",",
                 doc("todos", "0", s("text", "G") + "," + me + "," + n("prio", 3) + "," + s("due", "2026-12-25")),
-                doc("todos", "1", s("text", "F") + "," + me + "," + n("prio", 2) + "," + n("pos", 2)),
-                doc("todos", "2", s("text", "E") + "," + me + "," + n("prio", 2) + "," + n("pos", 1) + "," + s("due", "2026-12-30")),
+                doc("todos", "1", s("text", "F") + "," + me + "," + n("prio", 2) + "," + n("pos", 1)),
+                doc("todos", "2", s("text", "E") + "," + me + "," + n("prio", 2) + "," + n("pos", 2) + "," + s("due", "2026-12-30")),
                 doc("todos", "3", s("text", "D") + "," + me + "," + n("prio", 1)),
-                doc("todos", "4", s("text", "C") + "," + me + "," + n("prio", 3) + "," + s("due", "2026-12-20")),
+                doc("todos", "4", s("text", "C") + "," + me + "," + n("prio", 3) + "," + s("due", "2026-12-20") + "," + n("pos", 1)),
                 doc("todos", "5", s("text", "B") + "," + me + "," + n("prio", 2) + "," + s("due", "2026-12-10")),
                 doc("todos", "6", s("text", "A") + "," + me + "," + n("prio", 1) + "," + s("due", "2026-12-24"))) + "]");
         JSONArray r = Rows.items(Rows.build(new JSONArray(), todos, new JSONArray(), "ich", "2026-12-25"), Widget.TODOS, "todos");

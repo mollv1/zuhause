@@ -23,8 +23,8 @@ final class Rows {
         items.sort(Comparator.<JSONObject>comparingDouble(i -> i.optDouble("pos", 1e9)).thenComparingLong(i -> i.optLong("ts")));
         for (JSONObject t : toList(todos))
             if (!t.optBoolean("archived") && (uid.equals(t.optString("owner")) || t.optBoolean("shared"))) mine.add(t);
-        // Überfällig und hoch, überfällig, hoch, mittel, niedrig. Innerhalb davon zählt die Reihenfolge von Hand.
-        mine.sort(Comparator.<JSONObject>comparingInt(t -> group(t, today)).thenComparingDouble(t -> t.optDouble("pos", 1e9))
+        // Überfällig und hoch, überfällig, hoch, mittel, niedrig. Innerhalb davon nach Datum.
+        mine.sort(Comparator.<JSONObject>comparingInt(t -> group(t, today))
                 .thenComparing(t -> t.optString("due").isEmpty() ? "9999" : t.optString("due"))
                 .thenComparingInt(t -> t.optInt("prio", 2)).thenComparingLong(t -> t.optLong("ts")));
 

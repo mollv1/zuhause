@@ -166,7 +166,7 @@ h3{color:var(--mut)}
 .card:has(>ul#s-list),.card:has(>ul#t-list){background:none;border:none;box-shadow:none;padding:0;margin-top:4px}
 #s-list,#t-list{display:flex;flex-direction:column;gap:8px}
 #s-list li.it,#t-list li.it{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;gap:14px;box-shadow:var(--shadow);border-left:4px solid var(--gold)}
-#s-list li.it.drag,#t-list li.it.drag{border-color:var(--acc);background:var(--acc2);position:relative;z-index:2}
+#s-list li.it.drag{border-color:var(--acc);background:var(--acc2);position:relative;z-index:2}
 #s-list li.it.done,#t-list li.it.done{background:transparent;box-shadow:none;border-left-color:var(--line);opacity:.6}
 #s-list li.it.edit,#t-list li.it.edit{border-left-color:var(--acc)}
 li.cathdr{color:var(--goldink);font-size:11.5px;letter-spacing:.16em;padding:16px 6px 2px;display:flex;align-items:center;gap:10px}
@@ -667,15 +667,14 @@ details.rcp li.it{padding:9px 2px}
     return {item:function(text){var o=item[String(text).toLowerCase().trim()]||{s:0,n:0};return (o.s+.5)/(o.n+1)}};
   }
   /* ---------- Von Hand ordnen ----------
-     Gezogene Einträge haben eine Position (pos), die für beide gilt. Beim Einkauf geht sie der gelernten Reihenfolge vor.
-     Zeilen lassen sich nur innerhalb ihrer Gruppe (data-g) verschieben. */
+     Nur Einkaufslisten. Gezogene Artikel haben eine Position (pos), die für beide gilt und der gelernten Reihenfolge vorgeht. */
   var dragging=null;
-  function saveOrder(coll,ids){
-    var items=ids.map(function(id){return S[coll].find(function(x){return x.id===id})}).filter(Boolean),up=[];
+  function saveOrder(ids){
+    var items=ids.map(function(id){return S.shopping.find(function(x){return x.id===id})}).filter(Boolean),up=[];
     items.forEach(function(i,k){if(i.pos!==k+1)up.push(Object.assign({},i,{pos:k+1}))});
-    up.forEach(function(n){S[coll][S[coll].findIndex(function(x){return x.id===n.id})]=n});
+    up.forEach(function(n){S.shopping[S.shopping.findIndex(function(x){return x.id===n.id})]=n});
     mirror();render();
-    if(db)Promise.all(up.map(function(n){return db.doc(coll+'/'+n.id).set(n)})).catch(function(){toast('Konnte nicht gespeichert werden')});
+    if(db)Promise.all(up.map(function(n){return db.doc('shopping/'+n.id).set(n)})).catch(function(){toast('Konnte nicht gespeichert werden')});
   }
   /* Neues kommt ans Ende. Ohne verschobene Einträge gilt die normale Reihenfolge. */
   function byPos(items,normal){
@@ -683,18 +682,17 @@ details.rcp li.it{padding:9px 2px}
     function at(i){return i.pos!=null?i.pos:1e9}
     return items.sort(function(a,b){return (hand?at(a)-at(b):0)||normal(a,b)});
   }
-  function groupRows(li){return [].slice.call(li.parentNode.querySelectorAll('li[data-id]')).filter(function(l){return l.dataset.g===li.dataset.g})}
-  function rowIds(li){return groupRows(li).map(function(l){return l.dataset.id})}
+  function rowIds(){return [].map.call(document.querySelectorAll('#s-list li[data-id]'),function(l){return l.dataset.id})}
   function startDrag(e,li){
     if(dragging||e.button>0)return;
     e.preventDefault();
-    var coll=li.dataset.c,before=rowIds(li).join(),y=e.clientY,timer,pid=e.pointerId;
+    var before=rowIds().join(),y=e.clientY,timer,pid=e.pointerId;
     dragging=li;li.classList.add('drag');
     /* Nur die Nachbarn wandern im DOM, die gezogene Zeile bleibt stehen. Sonst bricht die Berührung ab. */
     function place(){
       var p=li.previousElementSibling,n=li.nextElementSibling,b;
-      while(p&&p.dataset.id&&p.dataset.g===li.dataset.g&&(b=p.getBoundingClientRect(),y<b.top+b.height/2)){li.after(p);p=li.previousElementSibling}
-      while(n&&n.dataset.id&&n.dataset.g===li.dataset.g&&(b=n.getBoundingClientRect(),y>b.top+b.height/2)){li.before(n);n=li.nextElementSibling}
+      while(p&&p.dataset.id&&(b=p.getBoundingClientRect(),y<b.top+b.height/2)){li.after(p);p=li.previousElementSibling}
+      while(n&&n.dataset.id&&(b=n.getBoundingClientRect(),y>b.top+b.height/2)){li.before(n);n=li.nextElementSibling}
     }
     function move(ev){if(ev.pointerId!==pid)return;y=ev.clientY;place()}
     function end(ev){
@@ -702,8 +700,8 @@ details.rcp li.it{padding:9px 2px}
       clearInterval(timer);
       window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);
       dragging=null;li.classList.remove('drag');
-      var ids=rowIds(li);
-      if(ev.type==='pointerup'&&ids.join()!==before)saveOrder(coll,ids);else render();
+      var ids=rowIds();
+      if(ev.type==='pointerup'&&ids.join()!==before)saveOrder(ids);else render();
     }
     timer=setInterval(function(){
       var d=y<90?-9:y>window.innerHeight-130?9:0;
@@ -714,10 +712,10 @@ details.rcp li.it{padding:9px 2px}
   function grip(i){
     return h('button',{class:'grip','aria-label':i.text+' verschieben',onpointerdown:function(e){startDrag(e,e.currentTarget.closest('li'))},
       onkeydown:function(e){
-        var d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0,li=e.currentTarget.closest('li'),coll=li.dataset.c,ids=rowIds(li),k=ids.indexOf(i.id),to=k+d;if(!d)return;
+        var d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0,ids=rowIds(),k=ids.indexOf(i.id),to=k+d;if(!d)return;
         e.preventDefault();if(to<0||to>=ids.length)return;
-        ids.splice(k,1);ids.splice(to,0,i.id);saveOrder(coll,ids);
-        var g=document.querySelector('li[data-c="'+coll+'"][data-id="'+i.id+'"] .grip');if(g)g.focus();
+        ids.splice(k,1);ids.splice(to,0,i.id);saveOrder(ids);
+        var g=document.querySelector('#s-list li[data-id="'+i.id+'"] .grip');if(g)g.focus();
       }},'⠿');
   }
   function renderShop(){
@@ -734,7 +732,7 @@ details.rcp li.it{padding:9px 2px}
     seq.forEach(function(i){
       if(i.hdr){ul.append(h('li',{class:'cathdr'},i.hdr));return}
       if(editing&&editing.coll==='shopping'&&editing.id===i.id){ul.append(editorShop(i));return}
-      ul.append(h('li',Object.assign({class:'it'+(i.done?' done':'')},i.done?{}:{'data-id':i.id,'data-c':'shopping','data-g':'0'}),
+      ul.append(h('li',Object.assign({class:'it'+(i.done?' done':'')},i.done?{}:{'data-id':i.id}),
         !i.done&&open.length>1?grip(i):null,
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!i.done),'aria-label':i.text,onclick:function(){
           var nd=!i.done,up=Object.assign({},i,{done:nd,doneAt:nd?Date.now():null,store:nd?(activeStore()||null):null});
@@ -801,15 +799,11 @@ details.rcp li.it{padding:9px 2px}
   /* 0 überfällig und hoch, 1 überfällig, 2 hoch, 3 mittel, 4 niedrig */
   function todoGroup(t,today){var p=+t.prio||2;return t.due&&t.due<today?(p===1?0:1):p+1}
   function renderTodos(){
-    if(dragging||editBusy('#t-list'))return;
+    if(editBusy('#t-list'))return;
     buildSeg();
     var list=S.todos.filter(function(t){return inList('todos',t)&&!t.archived&&!t.done&&fmatch(t)});
-    var today=todayS(),groups=[[],[],[],[],[]],open=[];
-    list.forEach(function(t){groups[todoGroup(t,today)].push(t)});
-    groups.forEach(function(g){open=open.concat(byPos(g,function(a,b){return (a.due||'9999').localeCompare(b.due||'9999')||(a.prio-b.prio)||(a.ts-b.ts)}))});
-    var anyGrip=groups.some(function(g){return g.length>1}); // hält die Kreise auf einer Linie
+    var today=todayS(),open=list.sort(function(a,b){return todoGroup(a,today)-todoGroup(b,today)||(a.due||'9999').localeCompare(b.due||'9999')||(a.prio-b.prio)||(a.ts-b.ts)});
     function row(t){
-      var g=todoGroup(t,today);
       var meta=[];
       if(t.due&&!t.done){var late=t.due<today;meta.push(h('span',{class:late?'late':''},(late?'überfällig · ':'fällig ')+dueLabel(t.due)))}
       if(t.prio!==2)meta.push(PRIO[t.prio]||'Mittel');
@@ -817,8 +811,7 @@ details.rcp li.it{padding:9px 2px}
       if(t.repeat)meta.push('↻ '+REP[t.repeat]);
       var m=h('small',null);
       meta.forEach(function(x,i){if(i)m.append(' · ');m.append(x)});
-      return h('li',{class:'it','data-id':t.id,'data-c':'todos','data-g':String(g)},
-        groups[g].length>1?grip(t):anyGrip?h('span',{class:'grip',style:'visibility:hidden','aria-hidden':'true'},'⠿'):null,
+      return h('li',{class:'it','data-id':t.id},
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
         h('div',{class:'tx'},t.text,meta.length?m:null),
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'todos',id:t.id};renderTodos()}},'✎'),
