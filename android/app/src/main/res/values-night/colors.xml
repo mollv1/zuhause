@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="card">#111940</color>
+    <color name="ink">#eef1ff</color>
+    <color name="mut">#9ba7d9</color>
+    <color name="acc">#e3bd55</color>
+    <color name="warn">#f08a68</color>
+</resources>

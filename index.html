@@ -318,6 +318,14 @@ details.rcp li.it{padding:9px 2px}
     <p class="hint" id="pn-info">Übersicht offener To-dos um 8 und 12 Uhr und bei neuen Zuweisungen.</p>
   </div>
 
+  <div id="wd-sec" hidden>
+  <h2>Widget</h2>
+  <div class="card">
+    <div class="row"><button id="wd-btn" class="pri">Widget verbinden</button></div>
+    <p class="hint">Zeigt Einkaufsliste und offene To-dos auf dem Startbildschirm. Einmal verbinden genügt.</p>
+  </div>
+  </div>
+
   <h2>Mit deiner Frau teilen</h2>
   <div class="card">
     <p class="hint" style="margin-top:0">Schick ihr diesen Link. Sie legt damit ein Konto mit ihrer E-Mail an. Damit sie Zugriff bekommt, trägst du ihre Konto-ID einmal in die Firebase-Regeln ein (siehe SETUP.md).</p>
@@ -982,6 +990,8 @@ details.rcp li.it{padding:9px 2px}
     document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)});
   }
   window.addEventListener('hashchange',showView);
+  /* Öffnet eine Nachricht oder das Widget eine bestimmte Ansicht, bleibt diese stehen */
+  window.addEventListener('hashchange',function(){hiddenAt=0});
   /* Nach längerer Pause startet die App wieder bei der Einkaufsliste */
   var hiddenAt=0;
   document.addEventListener('visibilitychange',function(){
@@ -1480,6 +1490,13 @@ details.rcp li.it{padding:9px 2px}
       if(acct)acct.name=n;names[me]=n;announce(n);renderAcct();toast('Name gespeichert');
     });
     $('#pn-btn').addEventListener('click',pnToggle);pnRefresh();
+    /* Nur in der Android-App: übergibt die Anmeldung an das Widget, direkt an diese eine App */
+    $('#wd-sec').hidden=!/[?&]app=android/.test(location.search);
+    $('#wd-btn').addEventListener('click',function(){
+      var t=Z()&&acct?Z().token():'';
+      if(!t){toast('Bitte zuerst anmelden');return}
+      location.href='intent://connect?t='+encodeURIComponent(t)+'#Intent;scheme=zuhausewidget;package=io.github.mollv1.zuhause;end';
+    });
     $('#acct-copy').addEventListener('click',function(){copyText($('#acct-uid').value,'Konto-ID kopiert')});
     $('#acct-out').addEventListener('click',async function(){try{await Z().signOut()}catch(e){}});
     var deferred=null;

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#18307f</color>
+    <color name="card">#ffffff</color>
+    <color name="ink">#0e1a4a</color>
+    <color name="mut">#5d678f</color>
+    <color name="acc">#1f3fa6</color>
+    <color name="warn">#b4412c</color>
+</resources>
