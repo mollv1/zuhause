@@ -6,4 +6,6 @@
     <color name="mut">#5d678f</color>
     <color name="acc">#1f3fa6</color>
     <color name="warn">#b4412c</color>
+    <color name="tab">#e6ebfb</color>
+    <color name="tab_on">#1f3fa6</color>
 </resources>

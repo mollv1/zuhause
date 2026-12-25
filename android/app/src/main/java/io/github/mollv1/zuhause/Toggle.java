@@ -52,7 +52,7 @@ final class Toggle {
     private static JSONObject find(JSONArray rows, String view, String id) {
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
-            if (r != null && view.equals(r.optString("v")) && id.equals(r.optString("id"))) return r;
+            if (r != null && "item".equals(r.optString("k")) && view.equals(r.optString("v")) && id.equals(r.optString("id"))) return r;
         }
         return null;
     }

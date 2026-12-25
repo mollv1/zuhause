@@ -46,7 +46,8 @@ public class WidgetTest {
                 doc("todos", "2", s("text", "Altglas wegbringen") + "," + s("owner", "sie") + "," + b("shared", true) + "," + s("due", "2026-12-24")),
                 doc("todos", "3", s("text", "Nur für sie") + "," + s("owner", "sie") + "," + b("shared", false)),
                 doc("todos", "4", s("text", "Rechnung bezahlen") + "," + s("owner", "ich") + "," + s("due", "2026-12-25"))) + "]");
-        JSONArray lists = Api.parse("[" + doc("lists", "l1", s("kind", "shopping") + "," + s("name", "Baumarkt") + "," + n("ts", 5)) + "]");
+        JSONArray lists = Api.parse("[" + doc("lists", "l1", s("kind", "shopping") + "," + s("name", "Baumarkt") + "," + n("ts", 5)) + ","
+                + doc("lists", "l2", s("kind", "shopping") + "," + s("name", "Drogerie") + "," + n("ts", 6)) + "]");
         return Rows.build(shop, todos, lists, "ich", "2026-12-25");
     }
 
@@ -56,16 +57,31 @@ public class WidgetTest {
         JSONArray r = sample();
         for (int i = 0; i < r.length(); i++) {
             JSONObject o = r.getJSONObject(i);
-            got.append(o.getString("t")).append('|').append(o.getString("s")).append(o.getBoolean("w") ? "!" : "").append('\n');
+            got.append(o.getString("t")).append('|').append(o.optString("s")).append(o.optBoolean("w") ? "!" : "").append('\n');
         }
-        assertEquals("Einkauf|\nHafermilch|2 l\nTofu|\nMehl|1,5 kg\nBaumarkt|\nSchrauben|\n"
+        assertEquals("Einkauf|\nHafermilch|2 l\nTofu|\nMehl|1,5 kg\nBaumarkt|\nSchrauben|\nDrogerie|\n"
                 + "To-dos|\nAltglas wegbringen|24.12.!\nRechnung bezahlen|heute\nOhne Datum|\n", got.toString());
     }
 
     @Test
     public void emptyAnswerOfFirestoreGivesNoRows() throws Exception {
         JSONArray none = Api.parse("[{\"readTime\":\"2026-12-25T08:00:00Z\"}]");
-        assertEquals(0, Rows.build(none, none, none, "ich", "2026-12-25").length());
+        JSONArray r = Rows.build(none, none, none, "ich", "2026-12-25");
+        assertEquals(1, Rows.tabs(r, Widget.SHOP).size());
+        assertEquals(0, Rows.items(r, Widget.SHOP, "einkauf").length());
+    }
+
+    @Test
+    public void eachWidgetRemembersItsOwnTab() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Store.prefs(c).edit().putString(Store.ROWS, sample().toString()).commit();
+        new Widget().onReceive(c, new android.content.Intent(Widget.SELECT).putExtra("w", 7).putExtra("l", "l1"));
+        RowsService.Factory a = new RowsService.Factory(c, Widget.SHOP, 7), b = new RowsService.Factory(c, Widget.SHOP, 8);
+        a.onDataSetChanged();
+        b.onDataSetChanged();
+        assertEquals(1, a.getCount());
+        assertEquals(3, b.getCount());
+        assertEquals("einkauf", Rows.selected(sample(), Widget.SHOP, "gelöscht"));
     }
 
     /** Wiederkehrendes To-do im Firestore-Format. */
@@ -114,10 +130,10 @@ public class WidgetTest {
         Store.prefs(c).edit().putString(Store.ROWS, sample().toString()).commit();
         assertTrue(Toggle.tap(c, Widget.TODOS, "1"));
         JSONArray rows = new JSONArray(Store.prefs(c).getString(Store.ROWS, ""));
-        assertEquals(2, Rows.openCount(rows, Widget.TODOS));
-        assertEquals(4, Rows.openCount(rows, Widget.SHOP));
+        assertEquals(2, Rows.openCount(Rows.items(rows, Widget.TODOS, "todos")));
+        assertEquals(3, Rows.openCount(Rows.items(rows, Widget.SHOP, "einkauf")));
         assertTrue(Toggle.tap(c, Widget.TODOS, "1"));
-        assertEquals(3, Rows.openCount(new JSONArray(Store.prefs(c).getString(Store.ROWS, "")), Widget.TODOS));
+        assertEquals(3, Rows.openCount(Rows.items(Store.rows(c), Widget.TODOS, "todos")));
         JSONArray ops = new JSONArray(Store.prefs(c).getString(Store.OPS, ""));
         assertTrue(ops.getJSONObject(0).getBoolean("done"));
         assertFalse(ops.getJSONObject(1).getBoolean("done"));
@@ -137,9 +153,9 @@ public class WidgetTest {
         Store.prefs(c).edit().putString(Store.TOKEN, "x").putString(Store.ROWS, sample().toString())
                 .putLong(Store.TIME, System.currentTimeMillis()).commit();
         assertTrue(Toggle.tap(c, view, view.equals(Widget.SHOP) ? "1" : "4"));
-        View w = Widget.views(c, view).apply(c, new FrameLayout(c));
+        View w = Widget.views(c, view, 7).apply(c, new FrameLayout(c));
         // Die Zeilen liefert auf dem Handy der RowsService, hier werden sie direkt eingesetzt.
-        RowsService.Factory f = new RowsService.Factory(c, view);
+        RowsService.Factory f = new RowsService.Factory(c, view, 7);
         f.onDataSetChanged();
         assertTrue(f.getCount() > 0);
         w.findViewById(R.id.empty).setVisibility(View.GONE);

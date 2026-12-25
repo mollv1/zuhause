@@ -12,66 +12,80 @@ import java.util.Map;
 
 /** Baut aus den Einträgen die Zeilen des Widgets. Gleiche Regeln wie in der Web-App. */
 final class Rows {
-    /** Zeile: {k: head|item, t: Text, s: Zusatz, w: überfällig, v: einkauf|todos, id, d: abgehakt, n: ID der Wiederholung} */
+    /**
+     * Zeile: {k: head|item, v: einkauf|todos, l: Liste, t: Text, s: Zusatz, w: überfällig, id, d: abgehakt, n: ID der Wiederholung}.
+     * Jede Liste hat eine Kopfzeile, auch wenn sie leer ist. Daraus entstehen die Tabs.
+     */
     static JSONArray build(JSONArray shopping, JSONArray todos, JSONArray lists, String uid, String today) throws JSONException {
-        JSONArray out = new JSONArray();
-
-        // Einkauf: je Liste ein Abschnitt, unbekannte Listen zählen zur ersten
-        Map<String, String> names = new LinkedHashMap<>();
-        names.put("einkauf", "Einkauf");
-        List<JSONObject> ls = toList(lists);
-        ls.sort(Comparator.comparingLong(l -> l.optLong("ts")));
-        for (JSONObject l : ls) if ("shopping".equals(l.optString("kind"))) names.put(l.getString("id"), l.optString("name"));
-        Map<String, List<JSONObject>> by = new LinkedHashMap<>();
-        for (String id : names.keySet()) by.put(id, new ArrayList<>());
-        List<JSONObject> items = toList(shopping);
+        List<JSONObject> items = new ArrayList<>(), mine = new ArrayList<>();
+        for (JSONObject i : toList(shopping)) if (!i.optBoolean("archived")) items.add(i);
         items.sort(Comparator.comparingLong(i -> i.optLong("ts")));
-        for (JSONObject i : items) {
-            if (i.optBoolean("archived")) continue;
-            String l = i.optString("list");
-            by.get(by.containsKey(l) ? l : "einkauf").add(i);
-        }
-        for (Map.Entry<String, List<JSONObject>> e : by.entrySet()) {
-            if (e.getValue().isEmpty()) continue;
-            out.put(row("head", names.get(e.getKey()), "", false, "einkauf"));
-            for (JSONObject i : e.getValue()) out.put(row("item", i.optString("text"), qty(i), false, "einkauf").put("id", i.optString("id")));
-        }
-
-        // To-dos: meine und die für alle
-        List<JSONObject> mine = new ArrayList<>();
         for (JSONObject t : toList(todos))
             if (!t.optBoolean("archived") && (uid.equals(t.optString("owner")) || t.optBoolean("shared"))) mine.add(t);
         mine.sort(Comparator.<JSONObject, String>comparing(t -> t.optString("due").isEmpty() ? "9999" : t.optString("due"))
                 .thenComparingInt(t -> t.optInt("prio", 2)).thenComparingLong(t -> t.optLong("ts")));
-        if (!mine.isEmpty()) out.put(row("head", "To-dos", "", false, "todos"));
-        for (JSONObject t : mine) {
-            String due = t.optString("due");
-            out.put(row("item", t.optString("text"), due(due, today), !due.isEmpty() && due.compareTo(today) < 0, "todos")
-                    .put("id", t.optString("id")));
-        }
-        return out;
-    }
 
-    /** Die Zeilen eines Widgets. Eine einzelne Überschrift, die nur den Titel wiederholt, fällt weg. */
-    static JSONArray of(JSONArray rows, String view) {
         JSONArray out = new JSONArray();
-        int heads = 0;
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject r = rows.optJSONObject(i);
-            if (r == null || !view.equals(r.optString("v"))) continue;
-            if ("head".equals(r.optString("k"))) heads++;
-            out.put(r);
-        }
-        if (heads == 1 && ("todos".equals(view) || "Einkauf".equals(out.optJSONObject(0).optString("t")))) out.remove(0);
+        section(out, Widget.SHOP, items, names(lists, "shopping", "einkauf", "Einkauf"), today);
+        section(out, Widget.TODOS, mine, names(lists, "todos", "todos", "To-dos"), today);
         return out;
     }
 
-    static int openCount(JSONArray rows, String view) {
-        int n = 0;
+    /** Listen einer Art, die Standardliste zuerst. */
+    private static Map<String, String> names(JSONArray lists, String kind, String id, String name) throws JSONException {
+        Map<String, String> names = new LinkedHashMap<>();
+        names.put(id, name);
+        List<JSONObject> ls = toList(lists);
+        ls.sort(Comparator.comparingLong(l -> l.optLong("ts")));
+        for (JSONObject l : ls) if (kind.equals(l.optString("kind"))) names.put(l.getString("id"), l.optString("name"));
+        return names;
+    }
+
+    private static void section(JSONArray out, String view, List<JSONObject> items, Map<String, String> names, String today) throws JSONException {
+        String first = names.keySet().iterator().next();
+        for (Map.Entry<String, String> e : names.entrySet()) {
+            out.put(new JSONObject().put("k", "head").put("v", view).put("l", e.getKey()).put("t", e.getValue()));
+            for (JSONObject i : items) {
+                String l = i.optString("list");
+                if (!e.getKey().equals(names.containsKey(l) ? l : first)) continue; // unbekannte Liste zählt zur ersten
+                String due = i.optString("due");
+                boolean todo = Widget.TODOS.equals(view);
+                out.put(new JSONObject().put("k", "item").put("v", view).put("l", e.getKey()).put("id", i.optString("id"))
+                        .put("t", i.optString("text")).put("s", todo ? due(due, today) : qty(i))
+                        .put("w", todo && !due.isEmpty() && due.compareTo(today) < 0));
+            }
+        }
+    }
+
+    /** Die Kopfzeilen, also die Tabs eines Widgets. */
+    static List<JSONObject> tabs(JSONArray rows, String view) {
+        List<JSONObject> l = new ArrayList<>();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
-            if (r != null && view.equals(r.optString("v")) && "item".equals(r.optString("k")) && !r.optBoolean("d")) n++;
+            if (r != null && view.equals(r.optString("v")) && "head".equals(r.optString("k"))) l.add(r);
         }
+        return l;
+    }
+
+    /** Der gewählte Tab, oder der erste, wenn es die Liste nicht mehr gibt. */
+    static String selected(JSONArray rows, String view, String wanted) {
+        List<JSONObject> tabs = tabs(rows, view);
+        for (JSONObject t : tabs) if (t.optString("l").equals(wanted)) return wanted;
+        return tabs.isEmpty() ? "" : tabs.get(0).optString("l");
+    }
+
+    static JSONArray items(JSONArray rows, String view, String list) {
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r != null && view.equals(r.optString("v")) && "item".equals(r.optString("k")) && list.equals(r.optString("l"))) out.put(r);
+        }
+        return out;
+    }
+
+    static int openCount(JSONArray items) {
+        int n = 0;
+        for (int i = 0; i < items.length(); i++) if (!items.optJSONObject(i).optBoolean("d")) n++;
         return n;
     }
 
@@ -89,10 +103,6 @@ final class Rows {
         if (d.equals(today)) return "heute";
         String[] p = d.split("-");
         return p.length == 3 ? Integer.parseInt(p[2]) + "." + Integer.parseInt(p[1]) + "." : d;
-    }
-
-    private static JSONObject row(String kind, String text, String side, boolean warn, String view) throws JSONException {
-        return new JSONObject().put("k", kind).put("t", text).put("s", side).put("w", warn).put("v", view);
     }
 
     private static List<JSONObject> toList(JSONArray a) throws JSONException {
