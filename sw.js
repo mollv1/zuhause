@@ -1,5 +1,5 @@
 /* Service Worker: macht die App offline nutzbar. Zuerst Netz, sonst Zwischenspeicher. */
-const CACHE = 'zuhause-v47';
+const CACHE = 'zuhause-v48';
 const SHELL = ['./', './index.html', './sync.js', './firebase-config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
@@ -20,4 +20,21 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
   );
+});
+
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch (_) { d = { title: 'Mollet', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Mollet', {
+    body: d.body || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png',
+    tag: d.tag || undefined, data: { url: d.url || './#todos' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './#todos';
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ('focus' in c) { if (c.navigate) { try { c.navigate(url); } catch (_) {} } return c.focus(); } }
+    return clients.openWindow(url);
+  }));
 });

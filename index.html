@@ -312,6 +312,12 @@ details.rcp li.it{padding:9px 2px}
     </div>
   </div>
 
+  <h2>Benachrichtigungen</h2>
+  <div class="card">
+    <div class="row"><button id="pn-btn" class="pri">Einschalten</button></div>
+    <p class="hint" id="pn-info">Erinnerung am Fälligkeitstag und wenn dir jemand ein To-do zuweist.</p>
+  </div>
+
   <h2>Mit deiner Frau teilen</h2>
   <div class="card">
     <p class="hint" style="margin-top:0">Schick ihr diesen Link. Sie legt damit ein Konto mit ihrer E-Mail an. Damit sie Zugriff bekommt, trägst du ihre Konto-ID einmal in die Firebase-Regeln ein (siehe SETUP.md).</p>
@@ -792,7 +798,7 @@ details.rcp li.it{padding:9px 2px}
       var v=tx.value.trim();if(!v)return;
       var sel=f.value,owner=sel==='shared'?(t.owner||me):(sel==='me'?me:sel);
       editing=null;
-      save('todos',Object.assign({},t,{text:v,owner:owner,shared:sel==='shared',prio:+p.value,due:d.value||null,repeat:r.value||null}));
+      var ns=sel==='shared';save('todos',Object.assign({},t,{text:v,owner:owner,shared:ns,prio:+p.value,due:d.value||null,repeat:r.value||null},(owner!==t.owner||ns!==!!t.shared)?{by:me,nts:Date.now()}:{}));
     }
     function cancel(){editing=null;renderTodos()}
     tx.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')cancel()});
@@ -995,7 +1001,7 @@ details.rcp li.it{padding:9px 2px}
   function addTodo(){
     var i=$('#t-text'),v=i.value.trim();if(!v)return;
     var f=$('#t-for').value,owner=(f==='me'||f==='shared')?me:f;
-    save('todos',{id:uid(),text:v,done:false,owner:owner,shared:f==='shared',prio:+$('#t-prio').value,ts:Date.now(),list:curList('todos').id,due:$('#t-due').value||null,repeat:$('#t-rep').value||null});
+    save('todos',{id:uid(),by:me,text:v,done:false,owner:owner,shared:f==='shared',prio:+$('#t-prio').value,ts:Date.now(),list:curList('todos').id,due:$('#t-due').value||null,repeat:$('#t-rep').value||null});
     i.value='';
   }
   $('#t-add').addEventListener('click',addTodo);
@@ -1340,6 +1346,41 @@ details.rcp li.it{padding:9px 2px}
   loadLocal();fillUnits($('#s-unit'));buildSettings();buildRecipes();showView();buildPanel('shopping');buildPanel('todos');render();
 
   var loadT,unsubs=[],acct=null,pendingName='';
+  /* ---------- Push-Nachrichten ---------- */
+  var VAPID_PUB="BHwTdRJfU0otVvUDfG5-UgHAtQC9O06k9zKjnTifFIW55I6JDLok3t7W6Z3783so6luYnd0oEk8Z0YoE4YjFb8w",pnSent=false;
+  function b64u(x){var p='='.repeat((4-x.length%4)%4),b=(x+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(b),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o}
+  function pnOk(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
+  async function pnSub(){var reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
+  async function pnStore(sub){if(db&&me)await db.doc('push/'+me).set({id:me,sub:JSON.parse(JSON.stringify(sub)),ts:Date.now()})}
+  async function pnRefresh(){
+    var b=$('#pn-btn'),i=$('#pn-info');if(!b)return;
+    if(!pnOk()){b.hidden=true;i.textContent='Dieses Gerät unterstützt keine Benachrichtigungen. Installiere die App auf dem Startbildschirm.';return}
+    b.hidden=false;
+    if(Notification.permission==='denied'){b.hidden=true;i.textContent='Benachrichtigungen sind blockiert. Erlaube sie in den Android-Einstellungen für diese App.';return}
+    var sub=null;try{sub=await pnSub()}catch(e){}
+    var on=!!sub&&Notification.permission==='granted';
+    b.textContent=on?'Ausschalten':'Einschalten';b.className=on?'ghost':'pri';
+    i.textContent=on?'Eingeschaltet. Du bekommst eine Nachricht am Fälligkeitstag (ab 8 Uhr) und bei neuen Zuweisungen.':'Erinnerung am Fälligkeitstag und wenn dir jemand ein To-do zuweist.';
+    if(on&&!pnSent&&db&&me){pnSent=true;try{await pnStore(sub)}catch(e){}}
+  }
+  async function pnToggle(){
+    var b=$('#pn-btn');b.disabled=true;
+    try{
+      var sub=await pnSub();
+      if(sub&&Notification.permission==='granted'){
+        await sub.unsubscribe();try{if(db&&me)await db.doc('push/'+me).delete()}catch(e){}
+        pnSent=false;toast('Benachrichtigungen aus');
+      }else{
+        if(!db||!me){toast('Bitte zuerst anmelden');b.disabled=false;return}
+        var p=await Notification.requestPermission();
+        if(p!=='granted'){toast('Nicht erlaubt');pnRefresh();b.disabled=false;return}
+        var reg=await navigator.serviceWorker.ready;
+        sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+        await pnStore(sub);pnSent=true;toast('Benachrichtigungen an');
+      }
+    }catch(e){toast('Hat nicht geklappt: '+(e&&e.message||e),null,4000)}
+    b.disabled=false;pnRefresh();
+  }
   function resolveNames(){S.members.forEach(function(m){if(m.id&&m.name)names[m.id]=m.name})}
   resolveNames();
 
@@ -1390,7 +1431,7 @@ details.rcp li.it{padding:9px 2px}
         S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];mirror();render();renderAcct();
         showAuth(true);setSync('Nicht angemeldet');return;
       }
-      acct=u;me=u.uid;db=Z.db;showAuth(false);setSync('Verbinde …');
+      acct=u;me=u.uid;db=Z.db;pnSent=false;setTimeout(pnRefresh,500);showAuth(false);setSync('Verbinde …');
       loadT=setTimeout(function(){if(!gotData)setSync('Offline: lokale Ansicht')},10000);
       sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');
       processPending();
@@ -1438,6 +1479,7 @@ details.rcp li.it{padding:9px 2px}
       try{await Z().setName(n)}catch(e){}
       if(acct)acct.name=n;names[me]=n;announce(n);renderAcct();toast('Name gespeichert');
     });
+    $('#pn-btn').addEventListener('click',pnToggle);pnRefresh();
     $('#acct-copy').addEventListener('click',function(){copyText($('#acct-uid').value,'Konto-ID kopiert')});
     $('#acct-out').addEventListener('click',async function(){try{await Z().signOut()}catch(e){}});
     var deferred=null;

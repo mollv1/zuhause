@@ -90,3 +90,17 @@ Format des Links: `https://DEIN-NAME.github.io/zuhause/#rezept=Titel|Portionen|Z
 - **Push-Nachrichten:** Gibt es in dieser Version nicht. Erinnerungen erscheinen oben in der App, sobald du sie öffnest.
 - **Updates:** Wenn ich dir neue Dateien gebe, lädst du sie im Repository wieder hoch und ersetzt die alten. Danach die App einmal schliessen und neu öffnen.
 - **Passwort vergessen:** Im Anmeldefenster auf „Passwort vergessen?“ tippen, Firebase schickt eine E-Mail.
+
+## Benachrichtigungen (Push)
+
+Die App kann Nachrichten schicken: am Fälligkeitstag (ab 8 Uhr) und wenn dir jemand ein To-do zuweist. Ein GitHub-Zeitplan (alle 15 Minuten) schickt sie. Das kostet nichts.
+
+1. Firebase-Konsole > Projekteinstellungen > Dienstkonten > **Neuen privaten Schlüssel generieren**. Es lädt eine JSON-Datei herunter. Gib sie niemandem.
+2. GitHub > Repository `zuhause` > Settings > Secrets and variables > Actions > **New repository secret**. Lege drei Geheimnisse an:
+   - `FIREBASE_SERVICE_ACCOUNT`: der ganze Inhalt der JSON-Datei
+   - `VAPID_PUBLIC_KEY`: der öffentliche Schlüssel (Wert siehe Chat)
+   - `VAPID_PRIVATE_KEY`: der private Schlüssel (Wert siehe Chat)
+3. GitHub > Actions > **Benachrichtigungen** > Run workflow (erster Test). Der erste Lauf meldet nichts Altes.
+4. In der App: Einstellungen > Benachrichtigungen > **Einschalten**. Beide Handys machen das einzeln.
+
+Hinweise: GitHub schaltet Zeitpläne ab, wenn das Repository 60 Tage lang keine Änderung hatte. Dann einmal unter Actions wieder aktivieren. Die Zeiten sind ungefähr, Verspätungen von einigen Minuten sind normal.
