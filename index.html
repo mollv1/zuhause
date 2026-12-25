@@ -1018,7 +1018,15 @@ details.rcp li.it{padding:9px 2px}
   }
   function getPos(cb,fail){
     if(!navigator.geolocation){fail&&fail('nogeo');return}
-    navigator.geolocation.getCurrentPosition(function(p){cb(p.coords)},function(e){fail&&fail(e&&e.code===1?'denied':'fail')},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
+    function go(hi,last){
+      navigator.geolocation.getCurrentPosition(function(p){cb(p.coords)},function(e){
+        var c=e&&e.code;
+        if(c===1){fail&&fail('denied');return}
+        if(last){fail&&fail(c===3?'timeout':'fail');return}
+        go(!hi,true);
+      },{enableHighAccuracy:hi,timeout:hi?20000:12000,maximumAge:60000});
+    }
+    go(false,false);
   }
   function startShopping(){
     var btn=$('#st-go');btn.disabled=true;
@@ -1036,7 +1044,7 @@ details.rcp li.it{padding:9px 2px}
         toast('Neuer Laden gespeichert: '+nm+'. Unter „Läden“ kannst du ihn umbenennen.',null,4500);
       }
       renderStores();renderShop();
-    },function(why){btn.disabled=false;toast(why==='denied'?'Standort ist nicht erlaubt':'Standort nicht verfügbar',null,3000)});
+    },function(why){btn.disabled=false;toast(why==='denied'?'Standort ist nicht erlaubt. In den Browser-Einstellungen für diese Seite freigeben.':why==='timeout'?'Standort nicht gefunden. Bitte GPS einschalten, kurz warten und nochmals tippen.':'Standort nicht verfügbar. Bitte GPS einschalten und nochmals tippen.',null,5000)});
   }
   function endShopping(){SS.cur='';saveSS();toast('Einkauf beendet');renderStores();renderShop()}
   function renderStores(){
