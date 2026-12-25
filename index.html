@@ -1049,9 +1049,9 @@ details.rcp li.it{padding:9px 2px}
     S.stores.slice().sort(function(p,q){return String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
       var armed=false,inp=h('input',{type:'text',maxlength:'40','aria-label':'Name des Ladens'});inp.value=x.name;
       inp.addEventListener('change',function(){var n=inp.value.trim().slice(0,40);if(n&&n!==x.name)save('stores',Object.assign({},x,{name:n}))});
-      var del=h('button',{type:'button',class:'ghost','aria-label':'Laden löschen'},'✕');
+      var del=h('button',{type:'button',class:'ghost','aria-label':'Laden löschen',style:'flex:none'});del.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
       del.addEventListener('click',function(){
-        if(!armed){armed=true;del.textContent='Löschen?';setTimeout(function(){armed=false;del.textContent='✕'},3000);return}
+        if(!armed){armed=true;del.textContent='Löschen?';setTimeout(function(){armed=false;del.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'},3000);return}
         remove('stores',x.id);
       });
       var on=x.id===activeStore();
