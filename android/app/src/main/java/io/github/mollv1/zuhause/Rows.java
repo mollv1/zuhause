@@ -19,16 +19,25 @@ final class Rows {
     static JSONArray build(JSONArray shopping, JSONArray todos, JSONArray lists, String uid, String today) throws JSONException {
         List<JSONObject> items = new ArrayList<>(), mine = new ArrayList<>();
         for (JSONObject i : toList(shopping)) if (!i.optBoolean("archived")) items.add(i);
-        items.sort(Comparator.comparingLong(i -> i.optLong("ts")));
+        // Von Hand geordnete Artikel zuerst, Neues ans Ende
+        items.sort(Comparator.<JSONObject>comparingDouble(i -> i.optDouble("pos", 1e9)).thenComparingLong(i -> i.optLong("ts")));
         for (JSONObject t : toList(todos))
             if (!t.optBoolean("archived") && (uid.equals(t.optString("owner")) || t.optBoolean("shared"))) mine.add(t);
-        mine.sort(Comparator.<JSONObject, String>comparing(t -> t.optString("due").isEmpty() ? "9999" : t.optString("due"))
+        // Überfällig und hoch, überfällig, hoch, mittel, niedrig. Innerhalb davon zählt die Reihenfolge von Hand.
+        mine.sort(Comparator.<JSONObject>comparingInt(t -> group(t, today)).thenComparingDouble(t -> t.optDouble("pos", 1e9))
+                .thenComparing(t -> t.optString("due").isEmpty() ? "9999" : t.optString("due"))
                 .thenComparingInt(t -> t.optInt("prio", 2)).thenComparingLong(t -> t.optLong("ts")));
 
         JSONArray out = new JSONArray();
         section(out, Widget.SHOP, items, names(lists, "shopping", "einkauf", "Einkauf"), today);
         section(out, Widget.TODOS, mine, names(lists, "todos", "todos", "To-dos"), today);
         return out;
+    }
+
+    private static int group(JSONObject t, String today) {
+        String due = t.optString("due");
+        int prio = t.optInt("prio", 2);
+        return !due.isEmpty() && due.compareTo(today) < 0 ? (prio == 1 ? 0 : 1) : prio + 1;
     }
 
     /** Listen einer Art, die Standardliste zuerst. */

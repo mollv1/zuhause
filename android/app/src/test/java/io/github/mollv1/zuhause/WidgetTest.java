@@ -60,7 +60,7 @@ public class WidgetTest {
             got.append(o.getString("t")).append('|').append(o.optString("s")).append(o.optBoolean("w") ? "!" : "").append('\n');
         }
         assertEquals("Einkauf|\nHafermilch|2 l\nTofu|\nMehl|1,5 kg\nBaumarkt|\nSchrauben|\nDrogerie|\n"
-                + "To-dos|\nAltglas wegbringen|24.12.!\nRechnung bezahlen|heute\nOhne Datum|\n", got.toString());
+                + "To-dos|\nAltglas wegbringen|24.12.!\nOhne Datum|\nRechnung bezahlen|heute\n", got.toString());
     }
 
     @Test
@@ -90,6 +90,33 @@ public class WidgetTest {
                 + "{'k':'head','v':'einkauf','t':'Baumarkt'},{'k':'item','v':'einkauf','t':'Schrauben'}]");
         assertEquals(0, Rows.tabs(old, Widget.SHOP).size());
         assertEquals(2, Rows.items(old, Widget.SHOP, Rows.selected(old, Widget.SHOP, "l1")).length());
+    }
+
+    @Test
+    public void lateAndHighTodosComeFirst() throws Exception {
+        String me = s("owner", "ich");
+        JSONArray todos = Api.parse("[" + String.join(",",
+                doc("todos", "0", s("text", "G") + "," + me + "," + n("prio", 3) + "," + s("due", "2026-12-25")),
+                doc("todos", "1", s("text", "F") + "," + me + "," + n("prio", 2) + "," + n("pos", 2)),
+                doc("todos", "2", s("text", "E") + "," + me + "," + n("prio", 2) + "," + n("pos", 1) + "," + s("due", "2026-12-30")),
+                doc("todos", "3", s("text", "D") + "," + me + "," + n("prio", 1)),
+                doc("todos", "4", s("text", "C") + "," + me + "," + n("prio", 3) + "," + s("due", "2026-12-20")),
+                doc("todos", "5", s("text", "B") + "," + me + "," + n("prio", 2) + "," + s("due", "2026-12-10")),
+                doc("todos", "6", s("text", "A") + "," + me + "," + n("prio", 1) + "," + s("due", "2026-12-24"))) + "]");
+        JSONArray r = Rows.items(Rows.build(new JSONArray(), todos, new JSONArray(), "ich", "2026-12-25"), Widget.TODOS, "todos");
+        StringBuilder got = new StringBuilder();
+        for (int i = 0; i < r.length(); i++) got.append(r.getJSONObject(i).getString("t"));
+        assertEquals("ABCDEFG", got.toString());
+    }
+
+    @Test
+    public void handSortedItemsComeFirst() throws Exception {
+        JSONArray shop = Api.parse("[" + String.join(",",
+                doc("shopping", "1", s("text", "C") + "," + n("ts", 1)),
+                doc("shopping", "2", s("text", "B") + "," + n("ts", 2) + "," + n("pos", 2)),
+                doc("shopping", "3", s("text", "A") + "," + n("ts", 3) + "," + n("pos", 1))) + "]");
+        JSONArray r = Rows.items(Rows.build(shop, new JSONArray(), new JSONArray(), "ich", "2026-12-25"), Widget.SHOP, "einkauf");
+        assertEquals("ABC", r.getJSONObject(0).getString("t") + r.getJSONObject(1).getString("t") + r.getJSONObject(2).getString("t"));
     }
 
     /** Wiederkehrendes To-do im Firestore-Format. */
