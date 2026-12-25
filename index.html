@@ -530,8 +530,8 @@ details.rcp li.it{padding:9px 2px}
 
   /* ---------- Einkauf ---------- */
   var editing=null;
-  var UNITS=['g','kg','ml','dl','cl','l','Stk','Pck','Dose','Bund','EL','TL'];
-  var UMAP={g:'g',gr:'g',gramm:'g',kg:'kg',ml:'ml',dl:'dl',cl:'cl',l:'l',liter:'l',stk:'Stk','stück':'Stk',stueck:'Stk',pck:'Pck',pkg:'Pck',packung:'Pck',packungen:'Pck',dose:'Dose',dosen:'Dose',bund:'Bund',el:'EL','esslöffel':'EL',tl:'TL','teelöffel':'TL'};
+  var UNITS=['g','kg','ml','cl','dl','l'];
+  var UMAP={g:'g',gr:'g',gramm:'g',kg:'kg',ml:'ml',cl:'cl',dl:'dl',l:'l',liter:'l'};
   var has=function(o,k){return Object.prototype.hasOwnProperty.call(o,k)};
   function fillUnits(sel){
     sel.replaceChildren(h('option',{value:''},'Einheit'));
