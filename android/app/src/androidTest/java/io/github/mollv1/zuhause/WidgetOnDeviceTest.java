@@ -79,7 +79,10 @@ public class WidgetOnDeviceTest {
         waitFor("[Tofu, Mehl]");
         try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand("dumpsys alarm");
              FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
-            String dump = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            String dump = b.toString("UTF-8");
             assertTrue("Wecker gestellt", dump.contains(Widget.TICK));
         }
         host.deleteAppWidgetId(id);
