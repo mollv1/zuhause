@@ -29,6 +29,7 @@ public class RefreshJob extends JobService {
         c.getSystemService(AlarmManager.class).setInexactRepeating(AlarmManager.ELAPSED_REALTIME,
                 SystemClock.elapsedRealtime() + EVERY, EVERY, alarm(c));
         JobScheduler js = c.getSystemService(JobScheduler.class);
+        Overview.arm(c);
         if (js.getPendingJob(PERIODIC) == null) js.schedule(job(c, PERIODIC).setPeriodic(15 * MIN).build());
     }
 
@@ -75,6 +76,7 @@ public class RefreshJob extends JobService {
 
     static void cancelAll(Context c) {
         c.getSystemService(AlarmManager.class).cancel(alarm(c));
+        Overview.disarm(c);
         c.getSystemService(JobScheduler.class).cancelAll();
     }
 
@@ -116,6 +118,11 @@ public class RefreshJob extends JobService {
                 }
                 e.putString(Store.TOKEN, s.refreshToken).putString(Store.UID, s.uid)
                        .putLong(Store.TIME, System.currentTimeMillis()).remove(Store.ERROR);
+                try {
+                    Overview.check(c, s);
+                } catch (Exception x) {
+                    // beim nächsten Laden erneut, das Widget selbst ist aktuell
+                }
             } catch (Api.AuthException x) {
                 e.remove(Store.TOKEN).remove(Store.ROWS).putString(Store.ERROR, "auth");
             } catch (Exception x) {

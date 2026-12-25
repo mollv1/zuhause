@@ -64,6 +64,23 @@ public class WidgetTest {
     }
 
     @Test
+    public void overviewStartsOncePerSlot() throws Exception {
+        java.time.ZonedDateTime d = java.time.ZonedDateTime.of(2026, 12, 25, 7, 59, 0, 0, Overview.ZONE);
+        assertEquals(0, Overview.slot(d));
+        assertEquals(8, Overview.next(d).getHour());
+        assertEquals(8, Overview.slot(d.plusMinutes(2)));
+        assertEquals(12, Overview.next(d.plusMinutes(2)).getHour());
+        assertEquals(12, Overview.slot(d.withHour(23)));
+        assertEquals("2026-12-26T08:01", Overview.next(d.withHour(23)).toLocalDateTime().toString());
+        JSONObject meta = new JSONObject("{'fields':{'dueDay':{'stringValue':'2026-12-25'},'dueDone':{'arrayValue':{'values':[{'integerValue':'8'}]}}}}");
+        assertTrue(Overview.sent(meta, "2026-12-25", 8));
+        assertFalse(Overview.sent(meta, "2026-12-25", 12));
+        assertFalse(Overview.sent(meta, "2026-12-26", 8));
+        assertFalse(Overview.sent(new JSONObject("{'fields':{'dueDay':{'nullValue':null},'dueDone':{'arrayValue':{}}}}"), "2026-12-25", 8));
+        assertFalse(Overview.sent(null, "2026-12-25", 8));
+    }
+
+    @Test
     public void emptyAnswerOfFirestoreGivesNoRows() throws Exception {
         JSONArray none = Api.parse("[{\"readTime\":\"2026-12-25T08:00:00Z\"}]");
         JSONArray r = Rows.build(none, none, none, "ich", "2026-12-25");

@@ -118,7 +118,7 @@ final class Api {
         HttpException(int code) { super("HTTP " + code); this.code = code; }
     }
 
-    private static String post(String url, String type, String body, String idToken) throws IOException {
+    static String post(String url, String type, String body, String idToken) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(15000);
@@ -129,7 +129,7 @@ final class Api {
             if (idToken != null) c.setRequestProperty("Authorization", "Bearer " + idToken);
             c.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
             int code = c.getResponseCode();
-            if (code != 200) throw new HttpException(code);
+            if (code / 100 != 2) throw new HttpException(code);
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             try (InputStream in = c.getInputStream()) {

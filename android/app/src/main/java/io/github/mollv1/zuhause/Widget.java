@@ -21,6 +21,7 @@ import java.util.List;
 public class Widget extends AppWidgetProvider {
     static final String TOGGLE = "io.github.mollv1.zuhause.TOGGLE";
     static final String TICK = "io.github.mollv1.zuhause.TICK";
+    static final String OVERVIEW = "io.github.mollv1.zuhause.OVERVIEW";
     static final String SELECT = "io.github.mollv1.zuhause.SELECT";
     private static final int TABS_PER_ROW = 3, MAX_ROWS = 100;
     static final String SHOP = "einkauf", TODOS = "todos";
@@ -61,6 +62,9 @@ public class Widget extends AppWidgetProvider {
     public void onReceive(Context c, Intent i) {
         if (TICK.equals(i.getAction())) {
             RefreshJob.tick(c);
+        } else if (OVERVIEW.equals(i.getAction())) {
+            Overview.arm(c);
+            RefreshJob.now(c);
         } else if (SELECT.equals(i.getAction())) {
             Store.prefs(c).edit().putString(Store.tab(i.getIntExtra("w", 0)), i.getStringExtra("l")).commit();
             redraw(c);

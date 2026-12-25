@@ -113,6 +113,8 @@ Ohne diesen Schritt kommt die Nachricht erst mit dem nächsten Zeitplan. Mit ein
 2. Repository access: **Only select repositories** > `zuhause`. Permissions > Repository permissions: nur **Actions: Read and write**. Sonst nichts.
 3. Token kopieren und in der App unter Einstellungen > Benachrichtigungen einfügen, dann **Speichern**. Einmal genügt für beide Handys.
 
+Die Android-App nutzt den Token auch, um die Übersicht um 8 und 12 Uhr zu starten, falls GitHub seinen Zeitplan nicht einhält. Dafür muss auf dem Handy ein verbundenes Widget liegen.
+
 Der Token liegt nur in eurer Firebase-Datenbank. Schreibe ihn nie in eine Datei im Repository. Ist er abgelaufen, erstelle einen neuen und füge ihn gleich ein.
 
 ## Android-App mit Widget
