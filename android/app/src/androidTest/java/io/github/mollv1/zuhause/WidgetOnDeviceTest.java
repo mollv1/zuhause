@@ -1,0 +1,142 @@
+package io.github.mollv1.zuhause;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.json.JSONArray;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.FileInputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Legt das Widget wie ein Startbildschirm ab und tippt mit echten Berührungen darauf. */
+@RunWith(AndroidJUnit4.class)
+public class WidgetOnDeviceTest {
+    private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
+    private final Context c = ins.getTargetContext();
+    private AppWidgetHostView widget;
+
+    @Test
+    public void tabsAndTicksWorkByTouch() throws Exception {
+        String rows = "[{'k':'head','v':'einkauf','l':'einkauf','t':'Einkauf'},"
+                + "{'k':'item','v':'einkauf','l':'einkauf','id':'1','t':'Tofu','s':''},"
+                + "{'k':'item','v':'einkauf','l':'einkauf','id':'2','t':'Mehl','s':'1 kg'},"
+                + "{'k':'head','v':'einkauf','l':'l1','t':'Baumarkt'},"
+                + "{'k':'item','v':'einkauf','l':'l1','id':'3','t':'Schrauben','s':''},"
+                + "{'k':'head','v':'einkauf','l':'l2','t':'Leer'}]";
+        // Ohne Anmeldung greift der Test nie auf das Netz zu
+        Store.prefs(c).edit().clear().putString(Store.ROWS, new JSONArray(rows).toString()).commit();
+        try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand("appwidget grantbind --package " + c.getPackageName() + " --user 0");
+             FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
+            while (in.read() >= 0) { /* bis zum Ende warten */ }
+        }
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        AppWidgetHost host = new AppWidgetHost(c, 77);
+        host.deleteHost();
+        int id = host.allocateAppWidgetId();
+        assertTrue("binden", m.bindAppWidgetIdIfAllowed(id, new ComponentName(c, Widget.class)));
+        Activity a = ins.startActivitySync(new Intent(c, ConnectActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        ins.runOnMainSync(() -> {
+            host.startListening();
+            widget = host.createView(a, id, m.getAppWidgetInfo(id));
+            FrameLayout f = new FrameLayout(a);
+            f.setPadding(0, 250, 0, 0);
+            f.addView(widget, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1100));
+            a.setContentView(f);
+        });
+        waitFor("[Tofu, Mehl]");
+        tap("Baumarkt (1)");
+        waitFor("[Schrauben]");
+        tap("Leer");
+        waitFor("[]");
+        tap("Einkauf (2)");
+        waitFor("[Tofu, Mehl]");
+        tap("Tofu");
+        waitFor("[Mehl]");
+        tap("Rückgängig");
+        waitFor("[Tofu, Mehl]");
+        host.deleteAppWidgetId(id);
+    }
+
+    private void waitFor(String want) {
+        String got = "";
+        for (int i = 0; i < 60; i++) {
+            SystemClock.sleep(250);
+            List<String> l = new ArrayList<>();
+            ins.runOnMainSync(() -> {
+                View list = widget.findViewById(R.id.list);
+                if (list != null && list.getVisibility() == View.VISIBLE) texts(list, l);
+            });
+            got = l.toString();
+            if (got.equals(want)) return;
+        }
+        List<String> all = new ArrayList<>();
+        ins.runOnMainSync(() -> texts(widget, all));
+        assertEquals("Alles im Widget: " + all, want, got);
+    }
+
+    /** Sichtbare Texte, in der Liste nur die Namen der Einträge. */
+    private void texts(View v, List<String> out) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof TextView && v.getId() != R.id.side) out.add(((TextView) v).getText().toString());
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) texts(((ViewGroup) v).getChildAt(i), out);
+    }
+
+    private View find(View v, String text) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof TextView && text.contentEquals(((TextView) v).getText())) return v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            View f = find(((ViewGroup) v).getChildAt(i), text);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    private void tap(String text) {
+        int[] xy = new int[2];
+        boolean[] ok = {false};
+        ins.runOnMainSync(() -> {
+            View v = find(widget, text);
+            if (v == null) return;
+            v.getLocationOnScreen(xy);
+            xy[0] += v.getWidth() / 2;
+            xy[1] += v.getHeight() / 2;
+            ok[0] = true;
+        });
+        if (!ok[0]) {
+            List<String> all = new ArrayList<>();
+            ins.runOnMainSync(() -> texts(widget, all));
+            assertNotNull("Nicht gefunden: " + text + " in " + all, null);
+        }
+        long t = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
+            e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            ins.getUiAutomation().injectInputEvent(e, true);
+            e.recycle();
+            SystemClock.sleep(60);
+        }
+    }
+}
