@@ -7,6 +7,17 @@ export function zurich(now) {
 
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
+const dayNo = d => Date.parse(d + 'T00:00:00Z') / 864e5;
+// Fälligkeit in Worten: heute, morgen, am Freitag, am 14.1., überfällig seit gestern
+export function dueText(due, today) {
+  const n = dayNo(due) - dayNo(today), date = `${+due.slice(8, 10)}.${+due.slice(5, 7)}.`;
+  if (n < 0) return n === -1 ? 'überfällig seit gestern' : `überfällig seit ${date}`;
+  if (n === 0) return 'heute fällig';
+  if (n === 1) return 'morgen fällig';
+  if (n < 7) return `fällig am ${new Intl.DateTimeFormat('de-CH', { weekday: 'long', timeZone: 'UTC' }).format(new Date(due + 'T00:00:00Z'))}`;
+  return `fällig am ${date}`;
+}
+
 // todos: Liste, subs: Array von Konto-IDs mit Abo, names: {id: Name}, meta: {lastRun, dueDay}
 export function plan(todos, subs, names, meta, now) {
   const out = {}; // uid -> [{title, body, tag}]
@@ -20,7 +31,10 @@ export function plan(todos, subs, names, meta, now) {
     if (!t.by || at <= (meta.lastRun || 0)) continue;
     const who = names[t.by] || 'Dein Partner';
     const to = t.shared ? subs.filter(u => u !== t.by) : (t.owner && t.owner !== t.by ? [t.owner] : []);
-    for (const u of to) add(u, { title: t.shared ? `${who}: für Alle` : `${who} hat dir etwas zugewiesen`, body: cut(t.text || '', 120), tag: 'a-' + t.id });
+    const info = [t.shared ? `Von ${who} für euch beide` : `Von ${who} für dich`];
+    if (t.due) info.push(dueText(t.due, z.day));
+    if (t.prio === 1) info.push('wichtig');
+    for (const u of to) add(u, { title: cut(t.text || 'Neues To-do', 80), body: info.join(' · '), tag: 'a-' + t.id });
   }
 
   // 2) Übersicht um 8 und um 12 Uhr: fällig, überfällig und offen ohne Datum
@@ -31,11 +45,12 @@ export function plan(todos, subs, names, meta, now) {
     done = [...new Set([...done, ...SLOTS.filter(h => z.hour >= h)])];
     for (const u of subs) {
       const mine = open.filter(t => (t.owner === u || t.shared) && (!t.due || t.due <= z.day))
-        .sort((p, q) => (p.due || '9999').localeCompare(q.due || '9999'));
+        .sort((p, q) => (p.due || '9999').localeCompare(q.due || '9999') || (p.prio || 2) - (q.prio || 2));
       if (!mine.length) continue;
       const late = mine.filter(t => t.due && t.due < z.day).length;
-      const list = mine.slice(0, 3).map(t => t.text).join(', ') + (mine.length > 3 ? ` +${mine.length - 3}` : '');
-      add(u, { title: mine.length === 1 ? '1 To-do offen' : `${mine.length} To-dos offen`, body: cut(list + (late ? ` (${late} überfällig)` : ''), 140), tag: 'due-' + z.day + '-' + z.hour });
+      const lines = mine.slice(0, 4).map(t => '• ' + cut(t.text || '', 50) + (t.due ? ` (${dueText(t.due, z.day)})` : ''));
+      if (mine.length > 4) lines.push(`und ${mine.length - 4} ${mine.length === 5 ? "weiteres" : "weitere"}`);
+      add(u, { title: (mine.length === 1 ? '1 To-do offen' : `${mine.length} To-dos offen`) + (late ? `, ${late} überfällig` : ''), body: lines.join('\n'), tag: 'due-' + z.day + '-' + z.hour });
     }
   }
   return { out, dueDay: z.day, dueDone: done };
