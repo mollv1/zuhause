@@ -807,7 +807,7 @@ details.rcp li.it{padding:9px 2px}
   function fmatch(t){return filter==='all'||(filter==='mine'?mine(t):(t.owner===filter||!!t.shared))}
   function buildSeg(){
     var box=$('#t-seg');box.replaceChildren();
-    var opts=[['mine','Meine'],['all','Alle']].concat(others().map(function(id){return [id,names[id]||'Partner:in']}));
+    var opts=[['mine','Meine']].concat(others().map(function(id){return [id,names[id]||'Partner:in']}));
     if(!opts.some(function(o){return o[0]===filter}))filter='mine';
     opts.forEach(function(o){box.append(h('button',{class:o[0]===filter?'on':'',onclick:function(){filter=o[0];renderTodos()}},o[1]))});
   }
