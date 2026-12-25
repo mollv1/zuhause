@@ -8,11 +8,21 @@ import android.widget.RemoteViewsService;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+/** Einträge für Android 11 und älter. Neuere Versionen bekommen sie direkt, siehe Widget.views. */
 public class RowsService extends RemoteViewsService {
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
         String[] key = intent.getData().getSchemeSpecificPart().split("/");
         return new Factory(getApplicationContext(), key[0], Integer.parseInt(key[1]));
+    }
+
+    static RemoteViews row(Context c, String view, JSONObject r) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.row_item);
+        v.setTextViewText(R.id.text, r.optString("t"));
+        v.setTextViewText(R.id.side, r.optString("s"));
+        v.setTextColor(R.id.side, c.getColor(r.optBoolean("w") ? R.color.warn : R.color.mut));
+        v.setOnClickFillInIntent(R.id.row, new Intent().putExtra("v", view).putExtra("id", r.optString("id")));
+        return v;
     }
 
     static final class Factory implements RemoteViewsFactory {
@@ -38,12 +48,7 @@ public class RowsService extends RemoteViewsService {
         public RemoteViews getViewAt(int n) {
             JSONObject r = rows.optJSONObject(n);
             if (r == null) return null;
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.row_item);
-            v.setTextViewText(R.id.text, r.optString("t"));
-            v.setTextViewText(R.id.side, r.optString("s"));
-            v.setTextColor(R.id.side, c.getColor(r.optBoolean("w") ? R.color.warn : R.color.mut));
-            v.setOnClickFillInIntent(R.id.row, new Intent().putExtra("v", view).putExtra("id", r.optString("id")));
-            return v;
+            return row(c, view, r);
         }
 
         @Override public RemoteViews getLoadingView() { return null; }
