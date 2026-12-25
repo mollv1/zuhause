@@ -67,12 +67,19 @@ public class WidgetOnDeviceTest {
             a.setContentView(f);
         });
         waitFor("[Tofu, Mehl]");
+        marked("Einkauf (2)");
         tap("Baumarkt (1)");
         waitFor("[Schrauben]");
+        marked("Baumarkt (1)");
+        // Auch nach dem automatischen Aktualisieren bleibt die Markierung
+        Widget.redraw(c);
+        marked("Baumarkt (1)");
         tap("Leer");
         waitFor("[]");
+        marked("Leer");
         tap("Einkauf (2)");
         waitFor("[Tofu, Mehl]");
+        marked("Einkauf (2)");
         tap("Tofu");
         waitFor("[Mehl]");
         tap("Rückgängig");
@@ -86,6 +93,22 @@ public class WidgetOnDeviceTest {
             assertTrue("Wecker gestellt", dump.contains(Widget.TICK));
         }
         host.deleteAppWidgetId(id);
+    }
+
+    /** Genau dieser Tab ist markiert, und das bleibt so. */
+    private void marked(String tab) {
+        SystemClock.sleep(300);
+        for (int i = 0; i < 8; i++) {
+            List<String> on = new ArrayList<>();
+            ins.runOnMainSync(() -> white(widget.findViewById(R.id.tabs), on));
+            assertEquals("Markierung nach " + i * 300 + " ms", "[" + tab + "]", on.toString());
+            SystemClock.sleep(300);
+        }
+    }
+
+    private void white(View v, List<String> out) {
+        if (v instanceof TextView && ((TextView) v).getCurrentTextColor() == 0xffffffff) out.add(((TextView) v).getText().toString());
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) white(((ViewGroup) v).getChildAt(i), out);
     }
 
     private void waitFor(String want) {
