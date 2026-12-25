@@ -104,3 +104,17 @@ Die App kann Nachrichten schicken: um 8 und 12 Uhr eine Übersicht offener To-do
 4. In der App: Einstellungen > Benachrichtigungen > **Einschalten**. Beide Handys machen das einzeln.
 
 Hinweise: GitHub schaltet Zeitpläne ab, wenn das Repository 60 Tage lang keine Änderung hatte. Der Workflow macht deshalb alle 30 Tage selbst eine leere Änderung, du musst nichts tun. Die Zeiten sind ungefähr, Verspätungen von einigen Minuten sind normal.
+
+## Android-App mit Widget
+
+Der Ordner `android` enthält eine kleine Hülle, die diese Web-App im Vollbild öffnet, und ein Widget für Einkaufsliste und offene To-dos. Änderungen an der Web-App erscheinen darin von selbst. Eine neue APK braucht es nur, wenn sich der Ordner `android` ändert.
+
+1. APK auf dem Android-Handy öffnen und installieren (Android fragt nach der Erlaubnis für «Unbekannte Apps»).
+2. App öffnen, anmelden, dann Einstellungen > Widget > **Widget verbinden**.
+3. Widget auf den Startbildschirm legen. Es aktualisiert sich etwa alle 15 bis 30 Minuten, kurz nach dem Benutzen der App oder über das Pfeil-Symbol.
+
+Damit oben keine Adresszeile erscheint, muss `https://mollv1.github.io/.well-known/assetlinks.json` den Fingerabdruck der App enthalten (Repository `mollv1.github.io`).
+
+Der Workflow **Android-App** baut die APK ohne Signatur. Der Signaturschlüssel liegt nicht auf GitHub.
+
+Auf dem iPhone bleibt es bei der Web-App.
