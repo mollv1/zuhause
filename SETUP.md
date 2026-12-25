@@ -105,6 +105,16 @@ Die App kann Nachrichten schicken: um 8 und 12 Uhr eine Übersicht offener To-do
 
 Hinweise: GitHub schaltet Zeitpläne ab, wenn das Repository 60 Tage lang keine Änderung hatte. Der Workflow macht deshalb alle 30 Tage selbst eine leere Änderung, du musst nichts tun. Die Zeiten sind ungefähr, Verspätungen von einigen Minuten sind normal.
 
+### Sofort-Benachrichtigung bei neuen Zuweisungen
+
+Ohne diesen Schritt kommt die Nachricht erst mit dem nächsten Zeitplan. Mit einem GitHub-Token startet die App den Versand selbst, die Nachricht kommt dann meist innert einer Minute.
+
+1. GitHub > Profilbild > Settings > Developer settings > Personal access tokens > **Fine-grained tokens** > **Generate new token**.
+2. Repository access: **Only select repositories** > `zuhause`. Permissions > Repository permissions: nur **Actions: Read and write**. Sonst nichts.
+3. Token kopieren und in der App unter Einstellungen > Benachrichtigungen einfügen, dann **Speichern**. Einmal genügt für beide Handys.
+
+Der Token liegt nur in eurer Firebase-Datenbank. Schreibe ihn nie in eine Datei im Repository. Ist er abgelaufen, erstelle einen neuen und füge ihn gleich ein.
+
 ## Android-App mit Widget
 
 Der Ordner `android` enthält eine kleine Hülle, die diese Web-App im Vollbild öffnet, und zwei Widgets, eines für die Einkaufslisten und eines für offene To-dos. Mehrere Listen erscheinen als Tabs. Ein Tipp auf einen Eintrag hakt ihn ab, er verschwindet sofort. «Rückgängig» steht danach etwa eine Minute lang oben. Änderungen an der Web-App erscheinen darin von selbst. Eine neue APK braucht es nur, wenn sich der Ordner `android` ändert.

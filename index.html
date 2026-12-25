@@ -318,6 +318,11 @@ details.rcp li.it{padding:9px 2px}
   <div class="card">
     <div class="row"><button id="pn-btn" class="pri">Einschalten</button></div>
     <p class="hint" id="pn-info">Übersicht offener To-dos um 8 und 12 Uhr und bei neuen Zuweisungen.</p>
+    <div id="gh-box" hidden>
+      <p class="hint" id="gh-info"></p>
+      <div class="row"><input type="password" id="gh-tok" placeholder="GitHub-Token" aria-label="GitHub-Token" autocomplete="off"><button id="gh-save">Speichern</button></div>
+      <button class="rs" id="gh-del" hidden>Token entfernen</button>
+    </div>
   </div>
 
   <div id="wd-sec" hidden>
@@ -458,7 +463,8 @@ details.rcp li.it{padding:9px 2px}
     var i=S[coll].findIndex(function(x){return x.id===item.id});
     if(i<0)S[coll].push(item);else S[coll][i]=item;
     mirror();render();
-    if(db){try{await db.doc(coll+'/'+item.id).set(item)}catch(e){toast('Konnte nicht gespeichert werden')}}
+    if(db){try{await db.doc(coll+'/'+item.id).set(item);return true}catch(e){toast('Konnte nicht gespeichert werden')}}
+    return false;
   }
   async function remove(coll,id){
     S[coll]=S[coll].filter(function(x){return x.id!==id});
@@ -839,7 +845,7 @@ details.rcp li.it{padding:9px 2px}
       var v=tx.value.trim();if(!v)return;
       var sel=f.value,owner=sel==='shared'?(t.owner||me):(sel==='me'?me:sel);
       editing=null;
-      var ns=sel==='shared';save('todos',Object.assign({},t,{text:v,owner:owner,shared:ns,prio:+p.value,due:d.value||null,repeat:r.value||null},(owner!==t.owner||ns!==!!t.shared)?{by:me,nts:Date.now()}:{}));
+      var ns=sel==='shared',neu=owner!==t.owner||ns!==!!t.shared;saveTodo(Object.assign({},t,{text:v,owner:owner,shared:ns,prio:+p.value,due:d.value||null,repeat:r.value||null},neu?{by:me,nts:Date.now()}:{}),neu);
     }
     function cancel(){editing=null;renderTodos()}
     tx.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')cancel()});
@@ -1058,7 +1064,7 @@ details.rcp li.it{padding:9px 2px}
   function addTodo(){
     var i=$('#t-text'),v=i.value.trim();if(!v)return;
     var f=$('#t-for').value,owner=(f==='me'||f==='shared')?me:f;
-    save('todos',{id:uid(),by:me,text:v,done:false,owner:owner,shared:f==='shared',prio:+$('#t-prio').value,ts:Date.now(),list:curList('todos').id,due:$('#t-due').value||null,repeat:$('#t-rep').value||null});
+    saveTodo({id:uid(),by:me,text:v,done:false,owner:owner,shared:f==='shared',prio:+$('#t-prio').value,ts:Date.now(),list:curList('todos').id,due:$('#t-due').value||null,repeat:$('#t-rep').value||null},true);
     i.value='';
   }
   $('#t-add').addEventListener('click',addTodo);
@@ -1453,6 +1459,32 @@ details.rcp li.it{padding:9px 2px}
     }catch(e){toast('Hat nicht geklappt: '+(e&&e.message||e),null,4000)}
     b.disabled=false;pnRefresh();
   }
+  /* Sofort benachrichtigen: startet den GitHub-Workflow, sobald ein zugewiesenes To-do gespeichert ist.
+     Der Token liegt nur in Firestore (config/github), nie im Code, im lokalen Speicher oder in der Sicherung. */
+  var GH_URL='https://api.github.com/repos/mollv1/zuhause/actions/workflows/notify.yml/dispatches',ghTok='';
+  async function ghStart(tok){
+    var res=await fetch(GH_URL,{method:'POST',keepalive:true,headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:JSON.stringify({ref:'main'})});
+    if(!res.ok){var e=new Error('GitHub '+res.status);e.status=res.status;throw e}
+  }
+  async function saveTodo(t,neu){
+    var ok=await save('todos',t);
+    if(!ok||!neu||!ghTok||!(t.shared||t.owner!==me))return;
+    try{await ghStart(ghTok)}
+    catch(e){toast(e.status===401||e.status===403||e.status===404?'Gespeichert. Der GitHub-Token ist ungültig oder abgelaufen, die Nachricht kommt später.':'Gespeichert. Die Nachricht kommt später.',null,5000)}
+  }
+  function ghRender(){
+    $('#gh-box').hidden=!(db&&acct);
+    $('#gh-info').textContent=ghTok?'Sofort-Benachrichtigung ist eingerichtet, für euch beide.':'Sofort-Benachrichtigung: einmal einen GitHub-Token einfügen (Anleitung in SETUP.md). Er gilt für euch beide.';
+    $('#gh-tok').placeholder=ghTok?'Neuer Token':'GitHub-Token';$('#gh-del').hidden=!ghTok;
+  }
+  async function ghSave(){
+    var i=$('#gh-tok'),b=$('#gh-save'),v=i.value.trim();if(!v||!db)return;
+    b.disabled=true;
+    try{await ghStart(v);await db.doc('config/github').set({token:v,by:me,ts:Date.now()});i.value='';toast('Funktioniert und ist gespeichert')}
+    catch(e){toast(e.status?'GitHub lehnt den Token ab ('+e.status+'). Prüfe Repository und Recht «Actions: Read and write».':'Hat nicht geklappt: '+(e&&e.message||e),null,7000)}
+    b.disabled=false;
+  }
+  async function ghRemove(){try{await db.doc('config/github').delete();toast('Token entfernt')}catch(e){toast('Hat nicht geklappt')}}
   function resolveNames(){S.members.forEach(function(m){if(m.id&&m.name)names[m.id]=m.name})}
   resolveNames();
 
@@ -1500,12 +1532,16 @@ details.rcp li.it{padding:9px 2px}
       unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];gotData=false;clearTimeout(loadT);
       if(!u){
         acct=null;db=null;me='lokal';
-        S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];mirror();render();renderAcct();
+        S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];mirror();render();renderAcct();ghTok='';ghRender();
         showAuth(true);setSync('Nicht angemeldet');return;
       }
       acct=u;me=u.uid;db=Z.db;pnSent=false;setTimeout(pnRefresh,500);showAuth(false);setSync('Verbinde …');
       loadT=setTimeout(function(){if(!gotData)setSync('Offline: lokale Ansicht')},10000);
       sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');
+      ghTok='';ghRender();
+      unsubs.push(db.collection('config').onSnapshot(function(snap){
+        ghTok='';snap.docs.forEach(function(d){if(d.id==='github')ghTok=d.data().token||''});ghRender();
+      },function(){ghTok='';ghRender()}));
       processPending();
       announce(pendingName||u.name);renderAcct();render();
     });
@@ -1552,6 +1588,7 @@ details.rcp li.it{padding:9px 2px}
       if(acct)acct.name=n;names[me]=n;announce(n);renderAcct();toast('Name gespeichert');
     });
     $('#pn-btn').addEventListener('click',pnToggle);pnRefresh();
+    $('#gh-save').addEventListener('click',ghSave);$('#gh-del').addEventListener('click',ghRemove);
     /* Nur in der Android-App: übergibt die Anmeldung an das Widget, direkt an diese eine App */
     $('#wd-sec').hidden=!/[?&]app=android/.test(location.search);
     $('#wd-btn').addEventListener('click',function(){

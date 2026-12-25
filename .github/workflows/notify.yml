@@ -11,6 +11,10 @@ on:
         default: false
 permissions:
   contents: write
+# Nie zwei Läufe gleichzeitig, sonst käme eine Nachricht doppelt
+concurrency:
+  group: benachrichtigungen
+  cancel-in-progress: false
 jobs:
   notify:
     runs-on: ubuntu-latest
