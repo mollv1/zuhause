@@ -106,7 +106,7 @@ public class WidgetOnDeviceTest {
                 + "{'k':'item','v':'todos','l':'todos','id':'2','t':'Lampe','s':''}]");
         waitFor("[Altglas, Verschieben, Lampe]");
         List<String> days = new ArrayList<>();
-        for (java.time.LocalDate d : Shift.days(Toggle.today())) days.add(Shift.label(d).toString());
+        for (java.time.LocalDate d : Shift.days(Toggle.today())) days.add(Shift.label(d, Toggle.today()).toString());
         String all = "[Altglas, Verschieben, " + String.join(", ", days) + ", Lampe]";
         tap("Verschieben");
         waitFor(all);

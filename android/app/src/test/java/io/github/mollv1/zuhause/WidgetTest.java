@@ -66,8 +66,8 @@ public class WidgetTest {
     @Test
     public void shiftOffersTheNextFiveDays() {
         StringBuilder got = new StringBuilder();
-        for (java.time.LocalDate d : Shift.days("2026-12-29")) got.append(d).append(' ').append(Shift.label(d).toString().replace("\n", " ")).append("; ");
-        assertEquals("2026-12-30 Mi 30; 2026-12-31 Do 31; 2027-01-01 Fr 1; 2027-01-02 Sa 2; 2027-01-03 So 3; ", got.toString());
+        for (java.time.LocalDate d : Shift.days("2026-12-29")) got.append(d).append(' ').append(Shift.label(d, "2026-12-29").toString().replace("\n", " ")).append("; ");
+        assertEquals("2026-12-30 Mi Morgen; 2026-12-31 Do 31; 2027-01-01 Fr 1; 2027-01-02 Sa 2; 2027-01-03 So 3; ", got.toString());
     }
 
     @Test

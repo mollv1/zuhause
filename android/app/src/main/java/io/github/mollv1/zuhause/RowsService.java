@@ -33,9 +33,10 @@ public class RowsService extends RemoteViewsService {
         if (due) v.setOnClickFillInIntent(R.id.shift, shift(view, id, Shift.OPEN));
         if (open) {
             int[] buttons = {R.id.day1, R.id.day2, R.id.day3, R.id.day4, R.id.day5};
-            List<LocalDate> days = Shift.days(Toggle.today());
+            String today = Toggle.today();
+            List<LocalDate> days = Shift.days(today);
             for (int i = 0; i < buttons.length; i++) {
-                v.setTextViewText(buttons[i], Shift.label(days.get(i)));
+                v.setTextViewText(buttons[i], Shift.label(days.get(i), today));
                 v.setOnClickFillInIntent(buttons[i], shift(view, id, days.get(i).toString()));
             }
         }

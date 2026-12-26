@@ -32,12 +32,13 @@ final class Shift {
         return l;
     }
 
-    /** Beschriftung wie im Kalender der App: Wochentag klein über der Zahl, Wochenende fett. */
-    static CharSequence label(LocalDate d) {
+    /** Beschriftung wie in der App: Wochentag klein über «Morgen» oder der Zahl, Morgen und Wochenende fett. */
+    static CharSequence label(LocalDate d, String today) {
+        boolean tomorrow = d.equals(LocalDate.parse(today).plusDays(1));
         String day = d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.GERMAN).replace(".", "");
-        SpannableString s = new SpannableString(day + "\n" + d.getDayOfMonth());
+        SpannableString s = new SpannableString(day + "\n" + (tomorrow ? "Morgen" : d.getDayOfMonth()));
         s.setSpan(new RelativeSizeSpan(0.75f), 0, day.length(), 0);
-        if (d.getDayOfWeek().getValue() >= 6) s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), 0);
+        if (tomorrow || d.getDayOfWeek().getValue() >= 6) s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), 0);
         return s;
     }
 
