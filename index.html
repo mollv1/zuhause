@@ -520,7 +520,7 @@ details.rcp li.it{padding:9px 2px}
     var c=curList(kind);
     listsOf(kind).forEach(function(l){
       box.append(h('button',{class:'pill'+(l.id===c.id?' on':''),onclick:function(){
-        if(l.id===c.id){panel[kind]=panel[kind]==='manage'?null:'manage'}else{setCur(kind,l.id);panel[kind]=null}
+        if(l.id===c.id){panel[kind]=panel[kind]==='manage'?null:'manage'}else{setCur(kind,l.id);collapse()}
         buildPanel(kind);render();
       }},l.name+(l.id===c.id?' ⋯':'')));
     });
@@ -613,7 +613,9 @@ details.rcp li.it{padding:9px 2px}
       addItem(x.text,x.qty,x.unit,note||null);
     });
   }
-  function editBusy(sel){var a=document.activeElement;return !!(editing&&a&&$(sel).contains(a)&&/INPUT|SELECT/.test(a.tagName))}
+  function editBusy(sel){var a=document.activeElement,l=$(sel).querySelector('li.edit');
+    if(editing&&l&&l.typedFor===editing)return true; // Getipptes nicht durch Neuzeichnen verlieren
+    return !!(editing&&a&&$(sel).contains(a)&&/INPUT|SELECT/.test(a.tagName))}
   function editorShop(i){
     var t=h('input',{type:'text',maxlength:'80','aria-label':'Artikel'});t.value=i.text;
     var q=h('input',{type:'text',inputmode:'decimal',placeholder:'Menge','aria-label':'Menge',style:'width:96px;flex:none'});q.value=i.qty!=null?String(i.qty).replace('.',','):'';
@@ -1144,12 +1146,33 @@ details.rcp li.it{padding:9px 2px}
   /* ---------- Anzeige ---------- */
   function render(){renderStores();renderRecipes();renderPills('shopping');renderPills('todos');renderShop();renderTodos();renderRem();renderStats()}
   function setSync(txt,ok){var s=$('#sync');s.textContent=txt;s.classList.toggle('ok',!!ok);var e=$('#set-sync');if(e)e.textContent=txt}
+  /* Beim Wechsel der Ansicht oder Liste klappt alles zu. Nur wo schon etwas eingetippt wurde, bleibt es offen. */
+  var lastView=null;
+  function dirty(el){return !!(el&&el.dataset.dirty)}
+  document.addEventListener('input',function(e){
+    var box=e.target.closest&&e.target.closest('li.edit,#r-form,#bk-area');if(box){box.dataset.dirty='1';box.typedFor=editing}
+  });
+  function collapse(){
+    shiftId=null;tipId=null;openK={};showAll={s:false,t:false};
+    if(editing&&!dirty(document.querySelector('li.edit'))){
+      var a=document.activeElement;if(a&&a.closest('li.edit'))a.blur();
+      editing=null;
+    }
+    panel.shopping=panel.todos=null;buildPanel('shopping');buildPanel('todos');
+    $('#st-panel').hidden=true;$('#s-catbox').hidden=true;$('#s-cat-t').textContent='Katalog';
+    if(!$('#r-form').hidden&&!dirty($('#r-form')))closeForm();
+    if(!dirty($('#bk-area')))$('#bk-area').replaceChildren();
+    document.querySelectorAll('#r-list details[open]').forEach(function(d){d.open=false});
+    render();
+  }
   function showView(){
     var v=(location.hash||'#einkauf').slice(1);
     if(['einkauf','todos','rezepte','statistik','einstellungen'].indexOf(v)<0)v='einkauf';
     document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id==='v-'+v)});
     $('#gear').classList.toggle('on',v==='einstellungen');
     document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)});
+    if(lastView&&lastView!==v)collapse();
+    lastView=v;
   }
   window.addEventListener('hashchange',showView);
   /* Beim Öffnen kommt zuerst die Einkaufsliste. Kurz weg (unter 30 Sekunden) zählt nicht als neu geöffnet.
@@ -1479,10 +1502,10 @@ details.rcp li.it{padding:9px 2px}
     $('#rf-serv').value=r&&r.servings?r.servings:'';
     $('#rf-ing').value=r?(r.ing||[]).map(function(i){return (i.amount?i.amount+' ':'')+i.name}).join('\n'):'';
     $('#rf-steps').value=r?(r.steps||[]).join('\n'):'';
-    $('#r-form').hidden=false;$('#r-new').hidden=true;$('#rf-title').focus();
+    delete $('#r-form').dataset.dirty;$('#r-form').hidden=false;$('#r-new').hidden=true;$('#rf-title').focus();
     $('#r-form').scrollIntoView({block:'start',behavior:'smooth'});
   }
-  function closeForm(){editId=null;$('#r-form').hidden=true;$('#r-new').hidden=false}
+  function closeForm(){editId=null;delete $('#r-form').dataset.dirty;$('#r-form').hidden=true;$('#r-new').hidden=false}
   function saveForm(){
     var title=$('#rf-title').value.trim().slice(0,80);
     var ing=$('#rf-ing').value.split('\n').map(parseIngLine).filter(Boolean).slice(0,40);
@@ -1568,7 +1591,7 @@ details.rcp li.it{padding:9px 2px}
       copyText(JSON.stringify({v:1,shopping:S.shopping,todos:S.todos,lists:S.lists,recipes:S.recipes,stores:S.stores}),'Sicherung kopiert');
     });
     $('#bk-restore').addEventListener('click',function(){
-      var box=$('#bk-area');box.replaceChildren();
+      var box=$('#bk-area');box.replaceChildren();delete box.dataset.dirty;
       var ta=h('textarea',{rows:'4',placeholder:'Sicherung hier einfügen','aria-label':'Sicherung'});
       var go=h('button',{class:'pri',onclick:function(){
         try{
