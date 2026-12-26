@@ -246,7 +246,15 @@ details.rcp li.it{padding:9px 2px}
 #s-qty{flex:none;width:76px}
 #s-unit{flex:none;width:98px}
 #s-note{flex:1;min-width:0}
-#s-more .opts{margin-top:10px}
+#s-more .opts{margin-top:8px}
+/* Vorschläge in einer wischbaren Zeile: feste Höhe, damit das Feld beim Tippen nicht wandert */
+.addline{display:flex;align-items:center;gap:8px;height:40px;margin-top:4px}
+#s-cat{flex:none;padding:6px 4px 6px 0;display:flex;gap:6px;align-items:center}
+#s-sug:not([hidden]),#s-rec:not([hidden]){flex:1;min-width:0}
+#s-sug,#s-chips{margin:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#s-sug[hidden]{display:none}
+#s-sug::-webkit-scrollbar,#s-chips::-webkit-scrollbar{display:none}
+#s-sug .chip,#s-chips .chip{flex:none;white-space:nowrap}
 /* Einkauf: oben nur Tabs, hinzugefügt wird unten über der Navigation, damit die Liste Platz hat */
 #s-pills{padding:4px 2px}
 .topbar{display:flex;gap:8px;margin:4px 0 8px}
@@ -257,13 +265,12 @@ details.rcp li.it{padding:9px 2px}
 #st-btn{flex:none;color:var(--mut);background:var(--card)}
 #v-einkauf{padding-bottom:70px}
 #s-new{position:fixed;z-index:5;left:0;right:0;bottom:var(--addb,68px);max-width:640px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;border-width:1px 0 0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(14,26,74,.08)}
-#s-new>.row{order:1}
-#s-more{max-height:calc(var(--vvh,100vh) - 150px);overflow-y:auto;margin:0 -4px;padding:0 4px 8px}
+#s-more{max-height:calc(var(--vvh,100vh) - 150px);overflow-y:auto;margin:0 -4px;padding:0 4px}
 body:has(#v-einkauf.on) nav{box-shadow:none}
 body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
 /* kompaktere Vorschläge */
 #s-chips,#s-sug{gap:4px}
-#s-chips .chip,#s-sug .chip{font-size:12.5px;padding:3px 9px}
+#s-chips .chip,#s-sug .chip{font-size:13.5px;padding:5px 11px}
 </style>
 </head>
 <body>
@@ -285,14 +292,13 @@ body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
     <div id="s-more" hidden>
-    <button class="ghost" id="s-cat" style="padding-left:0;display:flex;gap:6px;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span id="s-cat-t">Katalog</span></button>
-    <div id="s-catbox" hidden></div>
-    <div class="chips" id="s-sug" hidden></div>
-    <div id="s-rec">
-      <div id="s-rec-h" hidden></div>
-      <div class="chips" id="s-chips" style="margin-top:4px"></div>
+    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" aria-label="Menge" autocomplete="off"><select id="s-unit" aria-label="Einheit"></select><input type="text" id="s-note" maxlength="60" placeholder="Notiz (optional)" aria-label="Notiz" autocomplete="off" enterkeyhint="done"></div>
+    <div class="addline">
+      <button class="ghost" id="s-cat" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span id="s-cat-t">Katalog</span></button>
+      <div class="chips" id="s-sug" hidden></div>
+      <div id="s-rec"><div id="s-rec-h" hidden></div><div class="chips" id="s-chips"></div></div>
     </div>
-    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" aria-label="Menge" autocomplete="off"><select id="s-unit" aria-label="Einheit"></select><input type="text" id="s-note" maxlength="60" placeholder="Notiz" aria-label="Notiz" autocomplete="off" enterkeyhint="done"></div>
+    <div id="s-catbox" hidden></div>
     </div>
   </div>
   <div class="card"><ul id="s-list"></ul></div>
@@ -1241,14 +1247,17 @@ body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
   }catch(e){}
 
   /* ---------- Ereignisse ---------- */
-  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value,$('#s-note').value.trim());i.value='';$('#s-note').value='';$('#s-qty').value='';$('#s-unit').value='';updateSug();closeAdd()}});
+  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value,$('#s-note').value.trim());i.value='';$('#s-note').value='';$('#s-qty').value='';$('#s-unit').value='';updateSug();if(document.activeElement!==i)closeAdd()}});
   $('#s-text').addEventListener('input',function(){openAdd();updateSug()});
   $('#s-text').addEventListener('focus',openAdd);
   $('#s-text').addEventListener('click',openAdd);
   /* Das Feld sitzt über der Navigation und beim Tippen direkt über der Tastatur */
+  var kbUp=false;
   function placeAdd(){
     var v=window.visualViewport,vh=v?v.height:innerHeight,kb=v?innerHeight-v.height-v.offsetTop:0,st=document.documentElement.style;
     var up=kb>80&&(!v||v.scale<1.05)&&$('#s-new').contains(document.activeElement);
+    if(kbUp&&!up&&document.activeElement===$('#s-text')){$('#s-text').blur();closeAdd()} // Tastatur zugeklappt
+    kbUp=up;
     st.setProperty('--addb',(up?kb:$('nav').offsetHeight)+'px');st.setProperty('--vvh',vh+'px');
   }
   if(window.visualViewport)['resize','scroll'].forEach(function(n){visualViewport.addEventListener(n,placeAdd)});
