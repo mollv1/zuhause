@@ -174,8 +174,13 @@ h3{color:var(--mut)}
 #cal small{color:var(--mut);font-size:13px}
 #cal div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
 #t-list li.it:has(>.days){flex-wrap:wrap;row-gap:10px}
-/* gleiche Breite und Feldgrösse wie #cal beim Halten */
-#t-list .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;flex:0 0 calc(100% + 11px);margin:0 -4px 0 -7px}
+/* gleiche Breite wie #cal beim Halten, seitlich wischbar */
+#t-list .days{display:flex;gap:4px;flex:0 0 calc(100% + 11px);min-width:0;margin:0 -4px 0 -7px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+#t-list .days::-webkit-scrollbar{display:none}
+#t-list .days .day{flex:0 0 calc((100% - 28px)/7.5);white-space:nowrap}
+#t-list .days .day.first{flex-basis:auto;padding:6px 10px}
+#t-list .days .day.tom{flex-basis:auto;padding:6px 16px;font-size:17px;font-weight:700;background:var(--acc);color:#fff}
+#t-list .days .day.tom i{color:inherit;font-weight:400}
 .day{padding:6px 0;border:none;border-radius:10px;font-size:15px;font-weight:400;line-height:1.25;background:var(--acc2);color:var(--ink);box-shadow:none;min-width:0}
 .day i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
 .day.we{font-weight:700}
@@ -865,17 +870,25 @@ details.rcp li.it{padding:9px 2px}
     sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
-  /* Antippen von «Verschieben» zeigt die nächsten sieben Tage, gleich gross wie beim Halten */
-  var shiftId=null;
+  /* Antippen von «Verschieben» zeigt «Morgen» und die weiteren Tage zum Wischen */
+  var shiftId=null,SHIFTDAYS=90,daysAt={id:null,x:0};
   function dayCell(d,tag,attrs){
     var w=d.getDay();attrs.class=(attrs.class||'')+' day'+(w===0||w===6?' we':'');
     return h(tag,attrs,h('i',null,d.toLocaleDateString('de-CH',{weekday:'short'}).replace('.','')),String(d.getDate()));
   }
   function nextDays(t){
     var n=new Date(),box=h('div',{class:'days'});
-    for(var k=1;k<=7;k++)(function(d){
-      box.append(dayCell(d,'button',{type:'button','aria-label':d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'}),onclick:function(){moveTodo(t,ymd(d))}}));
-    })(new Date(n.getFullYear(),n.getMonth(),n.getDate()+k));
+    for(var k=1;k<=SHIFTDAYS;k++)(function(d,k){
+      var c=dayCell(d,'button',{type:'button',class:k===1?'tom':d.getDate()===1?'first':'','aria-label':d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'}),onclick:function(){moveTodo(t,ymd(d))}});
+      if(k===1)c.lastChild.textContent='Morgen';
+      else if(d.getDate()===1)c.lastChild.textContent='1. '+d.toLocaleDateString('de-CH',{month:'short'}).replace('.','');
+      box.append(c);
+    })(new Date(n.getFullYear(),n.getMonth(),n.getDate()+k),k);
+    /* Neuzeichnen soll nicht an den Anfang zurückspringen */
+    if(daysAt.id!==t.id)daysAt={id:t.id,x:0};
+    var x=daysAt.x;
+    box.addEventListener('scroll',function(){if(box.isConnected)daysAt.x=box.scrollLeft});
+    if(x)requestAnimationFrame(function(){box.scrollLeft=x});
     return box;
   }
   /* «Verschieben» halten und nach rechts ziehen blättert Tag für Tag durch den Kalender. Loslassen setzt das Datum,
@@ -906,7 +919,7 @@ details.rcp li.it{padding:9px 2px}
       sliding=false;
       if(box){box.remove();skipTap=Date.now()}
       if(ev.type==='pointerup'&&n>0)moveTodo(t,ymd(day(n)));else renderTodos();
-      if(!box&&ev.type==='pointerup'){skipTap=Date.now();shiftId=shiftId===t.id?null:t.id;renderTodos()}
+      if(!box&&ev.type==='pointerup'){skipTap=Date.now();daysAt.id=null;shiftId=shiftId===t.id?null:t.id;renderTodos()}
     }
     sliding=true;
     var hold=setTimeout(upd,250);
@@ -919,7 +932,7 @@ details.rcp li.it{padding:9px 2px}
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
   }
   function moveTodo(t,due){
-    shiftId=null;save('todos',Object.assign({},t,{due:due}));
+    shiftId=null;daysAt.id=null;save('todos',Object.assign({},t,{due:due}));
     toast('Verschoben auf '+dueLabel(due),function(){
       var n=S.todos.find(function(x){return x.id===t.id});if(n)save('todos',Object.assign({},n,{due:t.due}));
     },4500);
@@ -1153,7 +1166,7 @@ details.rcp li.it{padding:9px 2px}
     var box=e.target.closest&&e.target.closest('li.edit,#r-form,#bk-area');if(box){box.dataset.dirty='1';box.typedFor=editing}
   });
   function collapse(){
-    shiftId=null;tipId=null;openK={};showAll={s:false,t:false};
+    shiftId=null;daysAt.id=null;tipId=null;openK={};showAll={s:false,t:false};
     if(editing&&!dirty(document.querySelector('li.edit'))){
       var a=document.activeElement;if(a&&a.closest('li.edit'))a.blur();
       editing=null;
