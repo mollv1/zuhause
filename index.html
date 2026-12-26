@@ -222,6 +222,7 @@ details.rcp li.it{padding:9px 2px}
 .opts select,.opts input[type=date]{font-size:14px;padding:8px 8px;min-width:0}
 .opts input[type=date]{width:128px;flex:none}
 .opts select{flex:1 1 0}
+#s-note{flex:1;min-width:0;padding:8px 10px;font-size:14px}
 #s-qty{width:84px!important;padding:8px 10px;font-size:14px;flex:none}
 /* kompaktere Vorschläge */
 #s-chips,#s-sug{gap:4px}
@@ -244,6 +245,7 @@ details.rcp li.it{padding:9px 2px}
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
     <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select></div>
+    <div class="opts"><input type="text" id="s-note" maxlength="60" placeholder="Notiz (optional)" aria-label="Notiz" autocomplete="off" enterkeyhint="done"></div>
     <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0;display:flex;gap:6px;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span id="s-cat-t">Katalog</span></button>
     <div id="s-catbox" hidden></div>
     <div class="chips" id="s-sug" hidden></div>
@@ -577,6 +579,8 @@ details.rcp li.it{padding:9px 2px}
     var k=text.toLowerCase();
     var ex=S.shopping.find(function(i){return !i.done&&!i.archived&&inList('shopping',i)&&i.text.toLowerCase()===k});
     if(ex){
+      /* Schon auf der Liste: Notiz ergänzen statt verlieren */
+      if(note&&(ex.note||'').toLowerCase().indexOf(note.toLowerCase())<0){ex=Object.assign({},ex,{note:((ex.note?ex.note+', ':'')+note).slice(0,60)});save('shopping',ex);if(qty==null)return true}
       if(qty!=null&&ex.qty!=null&&(ex.unit||'')===(unit||'')){save('shopping',Object.assign({},ex,{qty:Math.round((ex.qty+qty)*100)/100}));return true}
       if(qty!=null&&ex.qty==null){save('shopping',Object.assign({},ex,{qty:qty,unit:unit||''}));return true}
       return false;
@@ -584,12 +588,12 @@ details.rcp li.it{padding:9px 2px}
     save('shopping',{id:uid(),text:text,qty:qty,unit:unit||'',note:note||null,done:false,by:me,ts:Date.now(),list:curList('shopping').id});
     return true;
   }
-  function addShop(str,q,u){
+  function addShop(str,q,u,note){
     var parts=str.split(/[\n,;]+/).map(function(s){return s.trim()}).filter(Boolean);
     parts.forEach(function(p){
       var x=parseInline(p);
       if(x.qty==null&&parts.length===1&&q!=null){x.qty=q;x.unit=u||''}
-      addItem(x.text,x.qty,x.unit,null);
+      addItem(x.text,x.qty,x.unit,note||null);
     });
   }
   function editBusy(sel){var a=document.activeElement;return !!(editing&&a&&$(sel).contains(a)&&/INPUT|SELECT/.test(a.tagName))}
@@ -1075,10 +1079,11 @@ details.rcp li.it{padding:9px 2px}
   }catch(e){}
 
   /* ---------- Ereignisse ---------- */
-  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value);i.value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
+  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value,$('#s-note').value.trim());i.value='';$('#s-note').value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
   $('#s-text').addEventListener('input',updateSug);
   $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat-t').textContent=b.hidden?'Katalog':'Schliessen';buildCat()});
   $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
+  $('#s-note').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
   $('#s-clear').addEventListener('click',function(){
     S.shopping.filter(function(i){return i.done&&!i.archived&&inList('shopping',i)}).forEach(function(i){save('shopping',Object.assign({},i,{archived:true}))});
   });
