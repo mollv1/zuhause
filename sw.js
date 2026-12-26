@@ -1,5 +1,5 @@
 /* Service Worker: macht die App offline nutzbar. Zuerst Netz, sonst Zwischenspeicher. */
-const CACHE = 'zuhause-v70';
+const CACHE = 'zuhause-v71';
 const SHELL = ['./', './index.html', './sync.js', './firebase-config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 

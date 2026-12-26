@@ -173,7 +173,8 @@ h3{color:var(--mut)}
 #cal b{display:block;font-size:19px}
 #cal small{color:var(--mut);font-size:13px}
 #cal div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
-#t-list .days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+#t-list li.it:has(>.days){flex-wrap:wrap;row-gap:10px}
+#t-list .days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex:0 0 100%}
 .day{padding:6px 0;border:none;border-radius:10px;font-size:15px;font-weight:400;line-height:1.25;background:var(--acc2);color:var(--ink);box-shadow:none;min-width:0}
 .day i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
 .day.we{font-weight:700}
@@ -940,10 +941,10 @@ details.rcp li.it{padding:9px 2px}
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
         h('div',{class:'tx'},t.text,meta.length?m:null,
           t.due&&t.due<=today?h('div',{class:'chips',style:'margin-top:8px'},
-            h('button',{class:'chip shift',type:'button','aria-expanded':String(shiftId===t.id),'aria-label':t.text+' verschieben',onpointerdown:function(e){startSlide(e,t)},onclick:function(){if(Date.now()-skipTap<600)return;shiftId=shiftId===t.id?null:t.id;renderTodos()}},shiftId===t.id?'Verschieben ▴':'Verschieben ›››')):null,
-          t.due&&t.due<=today&&shiftId===t.id?nextDays(t):null),
+            h('button',{class:'chip shift',type:'button','aria-expanded':String(shiftId===t.id),'aria-label':t.text+' verschieben',onpointerdown:function(e){startSlide(e,t)},onclick:function(){if(Date.now()-skipTap<600)return;shiftId=shiftId===t.id?null:t.id;renderTodos()}},shiftId===t.id?'Verschieben ▴':'Verschieben ›››')):null),
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'todos',id:t.id};renderTodos()}},'✎'),
-        h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'));
+        h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'),
+        t.due&&t.due<=today&&shiftId===t.id?nextDays(t):null);
     }
     var ul=$('#t-list');ul.replaceChildren();
     if(!open.length)ul.append(h('li',{class:'empty'},'Nichts offen. Gut gemacht!'));
