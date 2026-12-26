@@ -107,7 +107,7 @@ Hinweise: GitHub schaltet Zeitpläne ab, wenn das Repository 60 Tage lang keine 
 
 ### Sofort-Benachrichtigung bei neuen Zuweisungen
 
-Ohne diesen Schritt kommt die Nachricht erst mit dem nächsten Zeitplan. Mit einem GitHub-Token startet die App den Versand selbst, die Nachricht kommt dann meist innert einer Minute.
+Ohne diesen Schritt kommt die Nachricht erst mit dem nächsten Zeitplan, und bei «Jetzt einkaufen» kommt keine. Mit einem GitHub-Token startet die App den Versand selbst, die Nachricht kommt dann meist innert einer Minute.
 
 1. GitHub > Profilbild > Settings > Developer settings > Personal access tokens > **Fine-grained tokens** > **Generate new token**.
 2. Repository access: **Only select repositories** > `zuhause`. Permissions > Repository permissions: nur **Actions: Read and write**. Sonst nichts.

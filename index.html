@@ -321,7 +321,7 @@ details.rcp li.it{padding:9px 2px}
   <h2>Benachrichtigungen</h2>
   <div class="card">
     <div class="row"><button id="pn-btn" class="pri">Einschalten</button></div>
-    <p class="hint" id="pn-info">Übersicht offener To-dos um 8 und 12 Uhr und bei neuen Zuweisungen.</p>
+    <p class="hint" id="pn-info">Übersicht offener To-dos um 8 und 12 Uhr, bei neuen Zuweisungen und wenn jemand «Jetzt einkaufen» antippt.</p>
     <div id="gh-box" hidden>
       <p class="hint" id="gh-info"></p>
       <div class="row"><input type="password" id="gh-tok" placeholder="GitHub-Token" aria-label="GitHub-Token" autocomplete="off"><button id="gh-save">Speichern</button></div>
@@ -1147,7 +1147,7 @@ details.rcp li.it{padding:9px 2px}
       S.stores.forEach(function(x){var dd=dist(c.latitude,c.longitude,x.lat,x.lng);if(dd<bd){bd=dd;best=x}});
       if(best&&bd<=150){
         SS.cur=best.id;SS.last=best.id;SS.act=Date.now();saveSS();
-        toast('Einkauf bei '+best.name);
+        toast('Einkauf bei '+best.name);tellShopping(best.name);
       }else{
         var id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),nm='Laden '+(S.stores.length+1);
         var st={id:id,name:nm,lat:c.latitude,lng:c.longitude,by:me,ts:Date.now()};
@@ -1156,11 +1156,20 @@ details.rcp li.it{padding:9px 2px}
           var cur=storeById(id);
           if(n&&cur&&cur.name===nm){cur.name=n.slice(0,40);save('stores',cur);toast('Laden erkannt: '+cur.name);renderStores();renderShop()}
         });
-        SS.cur=id;SS.last=id;SS.act=Date.now();saveSS();
+        SS.cur=id;SS.last=id;SS.act=Date.now();saveSS();tellShopping(nm);
         toast('Neuer Laden gespeichert: '+nm+'. Unter „Läden“ kannst du ihn umbenennen.',null,4500);
       }
       renderStores();renderShop();
     },function(why){btn.disabled=false;toast(why==='denied'?'Standort ist nicht erlaubt. In den Browser-Einstellungen für diese Seite freigeben.':why==='timeout'?'Standort nicht gefunden. Bitte GPS einschalten, kurz warten und nochmals tippen.':'Standort nicht verfügbar. Bitte GPS einschalten und nochmals tippen.',null,5000)});
+  }
+  /* Der andere bekommt eine Nachricht und kann noch etwas auf die Liste setzen. Höchstens einmal in zwei Stunden. */
+  async function tellShopping(name){
+    if(!db||!me||me==='lokal'||!ghTok||Date.now()-(SS.told||0)<SESSION)return;
+    var old=SS.told;SS.told=Date.now();saveSS();
+    try{
+      await db.doc('trips/'+me).set({id:me,by:me,store:/^Laden \d+$/.test(name)?'':name,ts:SS.told});
+      await ghStart(ghTok);
+    }catch(e){SS.told=old||0;saveSS()}
   }
   function endShopping(){SS.cur='';saveSS();toast('Einkauf beendet');renderStores();renderShop()}
   function renderStores(){
@@ -1184,7 +1193,7 @@ details.rcp li.it{padding:9px 2px}
       pick.addEventListener('click',function(){
         if(on){endShopping();return}
         SS.cur=x.id;SS.last=x.id;SS.act=Date.now();saveSS();
-        toast('Einkauf bei '+x.name);renderStores();renderShop();
+        toast('Einkauf bei '+x.name);tellShopping(x.name);renderStores();renderShop();
       });
       box.append(h('div',{class:'row',style:'margin:4px 0'},pick,inp,del));
     });

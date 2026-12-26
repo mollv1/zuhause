@@ -19,11 +19,18 @@ export function dueText(due, today) {
 }
 
 // todos: Liste, subs: Array von Konto-IDs mit Abo, names: {id: Name}, meta: {lastRun, dueDay}
-export function plan(todos, subs, names, meta, now) {
+export function plan(todos, subs, names, meta, now, trips = []) {
   const out = {}; // uid -> [{title, body, tag}]
   const add = (uid, m) => { if (subs.includes(uid)) (out[uid] = out[uid] || []).push(m); };
   const open = todos.filter(t => !t.done && !t.archived);
   const z = zurich(now);
+
+  // 0) Jemand ist am Einkaufen. Nach 45 Minuten nützt die Nachricht nichts mehr
+  for (const t of trips) {
+    if (!t.by || !(t.ts > (meta.lastRun || 0)) || now - t.ts > 45 * 60e3) continue;
+    const m = { title: `${names[t.by] || 'Dein Partner'} ist am Einkaufen`, body: (t.store ? `Bei ${cut(t.store, 40)}. ` : '') + 'Fehlt noch etwas? Setz es auf die Liste.', tag: 'e-' + t.by, url: './#einkauf' };
+    for (const u of subs) if (u !== t.by) add(u, m);
+  }
 
   // 1) Neu zugewiesen
   for (const t of open) {

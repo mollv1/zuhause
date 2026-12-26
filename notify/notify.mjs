@@ -16,7 +16,7 @@ const metaRef = db.doc('meta/notify');
 const metaSnap = await metaRef.get();
 const meta = metaSnap.exists ? metaSnap.data() : { lastRun: started, dueDay: null }; // erster Lauf: nichts Altes melden
 
-const [pushSnap, todoSnap, memSnap] = await Promise.all([db.collection('push').get(), db.collection('todos').get(), db.collection('members').get()]);
+const [pushSnap, todoSnap, memSnap, tripSnap] = await Promise.all([db.collection('push').get(), db.collection('todos').get(), db.collection('members').get(), db.collection('trips').get()]);
 const subDocs = {};
 pushSnap.forEach(d => { if (d.data().sub) subDocs[d.id] = d.data().sub; });
 const names = {};
@@ -26,13 +26,13 @@ const todos = todoSnap.docs.map(d => d.data());
 const test = process.env.TEST === 'true';
 const { out, dueDay, dueDone } = test
   ? { out: Object.fromEntries(Object.keys(subDocs).map(u => [u, [{ title: 'Test', body: 'Die Benachrichtigungen funktionieren.', tag: 'test' }]])) }
-  : plan(todos, Object.keys(subDocs), names, meta, new Date());
+  : plan(todos, Object.keys(subDocs), names, meta, new Date(), tripSnap.docs.map(d => d.data()));
 
 let sent = 0;
 for (const [uid, msgs] of Object.entries(out)) {
   for (const m of msgs.slice(0, 5)) {
     try {
-      await webpush.sendNotification(subDocs[uid], JSON.stringify({ ...m, url: './#todos' }), { TTL: 6 * 3600 });
+      await webpush.sendNotification(subDocs[uid], JSON.stringify({ url: './#todos', ...m }), { TTL: 6 * 3600 });
       sent++;
     } catch (e) {
       console.log('Senden fehlgeschlagen', uid, e.statusCode || e.message);
