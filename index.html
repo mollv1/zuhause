@@ -243,6 +243,19 @@ details.rcp li.it{padding:9px 2px}
 .opts select{flex:1 1 0}
 #s-note{flex:1;min-width:0;padding:8px 10px;font-size:14px}
 #s-qty{width:84px!important;padding:8px 10px;font-size:14px;flex:none}
+/* Einkauf: oben nur Tabs, hinzugefügt wird unten über der Navigation, damit die Liste Platz hat */
+.topbar{display:flex;align-items:center;gap:6px}
+.topbar .pills{flex:1;min-width:0;padding:4px 2px}
+#st-go,#st-btn{flex:none;height:40px;display:flex;align-items:center;justify-content:center;gap:5px}
+#st-go{padding:0 12px;font-size:14px;line-height:1.15;text-align:left}
+#st-go small{display:block;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:400}
+#st-btn{width:42px;padding:0;color:var(--mut);background:var(--card)}
+#v-einkauf{padding-bottom:70px}
+#s-new{position:fixed;z-index:5;left:0;right:0;bottom:var(--addb,68px);max-width:640px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;border-width:1px 0 0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(14,26,74,.08)}
+#s-new>.row{order:1}
+#s-more{max-height:calc(var(--vvh,100vh) - 150px);overflow-y:auto;margin:0 -4px;padding:0 4px 8px}
+body:has(#v-einkauf.on) nav{box-shadow:none}
+body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
 /* kompaktere Vorschläge */
 #s-chips,#s-sug{gap:4px}
 #s-chips .chip,#s-sug .chip{font-size:12.5px;padding:3px 9px}
@@ -254,24 +267,28 @@ details.rcp li.it{padding:9px 2px}
 <div id="rem" role="status"></div>
 
 <section id="v-einkauf">
-  <div class="pills" id="s-pills"></div>
-  <div class="row" style="margin:4px 0 0"><button type="button" class="pri" id="st-go" style="flex:1;display:flex;gap:8px;align-items:center;justify-content:center"><svg id="st-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="st-lbl">Jetzt einkaufen</span></button><button type="button" class="ghost" id="st-btn" aria-label="Läden" style="display:flex;gap:6px;align-items:center"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9h16M9.500 20v-5h5v5"/></svg>Läden</button></div>
+  <div class="topbar">
+    <div class="pills" id="s-pills"></div>
+    <button type="button" class="pri" id="st-go" aria-label="Jetzt einkaufen"><svg id="st-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="st-lbl">Los</span></button>
+    <button type="button" id="st-btn" aria-label="Läden"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9h16M9.500 20v-5h5v5"/></svg></button>
+  </div>
   <div class="card" id="st-panel" hidden><div id="st-list"></div><p class="hint" id="st-none" style="margin:0">Noch kein Laden gespeichert.</p></div>
   <div class="pm" id="s-pm" hidden></div>
-  <div class="card">
+  <div class="card" id="s-new">
     <div class="row">
       <input type="text" id="s-text" placeholder="Was fehlt?" autocomplete="off" enterkeyhint="done">
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
+    <div id="s-more" hidden>
     <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select></div>
     <div class="opts"><input type="text" id="s-note" maxlength="60" placeholder="Notiz (optional)" aria-label="Notiz" autocomplete="off" enterkeyhint="done"></div>
     <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0;display:flex;gap:6px;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span id="s-cat-t">Katalog</span></button>
     <div id="s-catbox" hidden></div>
     <div class="chips" id="s-sug" hidden></div>
-    <div id="s-due" hidden><p class="hint" style="margin:8px 0 0">Fast vergessen? Antippen setzt es auf die Liste.</p><div class="chips" id="s-due-c" style="margin-top:4px"></div></div>
     <div id="s-rec">
       <div id="s-rec-h" hidden></div>
       <div class="chips" id="s-chips" style="margin-top:4px"></div>
+    </div>
     </div>
   </div>
   <div class="card"><ul id="s-list"></ul></div>
@@ -279,6 +296,7 @@ details.rcp li.it{padding:9px 2px}
     <span></span>
     <button class="ghost" id="s-clear">Erledigte ausblenden</button>
   </div>
+  <div id="s-due" hidden><p class="hint" style="margin:8px 4px 0">Fast vergessen? Antippen setzt es auf die Liste.</p><div class="chips" id="s-due-c" style="margin-top:4px"></div></div>
 </section>
 
 <section id="v-todos">
@@ -677,7 +695,7 @@ details.rcp li.it{padding:9px 2px}
     CAT.forEach(function(c){
       box.append(h('h3',null,c[0]),h('div',{class:'chips',style:'margin-top:6px'},c[1].map(function(n){
         var has=!!open[n.toLowerCase()];
-        return h('button',{class:'chip'+(has?' has':''),onclick:function(){if(has)return;$('#s-text').value=n;box.hidden=true;$('#s-cat-t').textContent='Katalog';window.scrollTo({top:0,behavior:'smooth'});$('#s-qty').focus()}},(has?'✓ ':'')+n);
+        return h('button',{class:'chip'+(has?' has':''),onclick:function(){if(has)return;$('#s-text').value=n;box.hidden=true;$('#s-cat-t').textContent='Katalog';$('#s-qty').focus()}},(has?'✓ ':'')+n);
       })));
     });
     box.scrollTop=top;
@@ -759,7 +777,7 @@ details.rcp li.it{padding:9px 2px}
       setTimeout(done,250);
     }
     timer=setInterval(function(){
-      var d=y<90?-9:y>window.innerHeight-130?9:0;
+      var d=y<90?-9:y>window.innerHeight-190?9:0;
       if(d){window.scrollBy(0,d);place()}
     },16);
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
@@ -797,7 +815,7 @@ details.rcp li.it{padding:9px 2px}
     var open=byPos(all.filter(function(i){return !i.done}),function(a,b){return (L?L.item(a.text)-L.item(b.text):0)||a.ts-b.ts});
     var done=all.filter(function(i){return i.done}).sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0)});
     var ul=$('#s-list');ul.replaceChildren();
-    if(!open.length&&!done.length)ul.append(h('li',{class:'empty'},'Die Liste ist leer. Füge oben etwas hinzu.'));
+    if(!open.length&&!done.length)ul.append(h('li',{class:'empty'},'Die Liste ist leer. Füge unten etwas hinzu.'));
     var seq=open.slice();
     if(done.length)seq.push({hdr:'Abgehakt'});
     seq=seq.concat(done);
@@ -1165,6 +1183,12 @@ details.rcp li.it{padding:9px 2px}
   document.addEventListener('input',function(e){
     var box=e.target.closest&&e.target.closest('li.edit,#r-form,#bk-area');if(box){box.dataset.dirty='1';box.typedFor=editing}
   });
+  /* Menge, Notiz, Katalog und Vorschläge zeigen sich erst beim Hinzufügen. Getipptes bleibt offen. */
+  function openAdd(){$('#s-more').hidden=false}
+  function closeAdd(){
+    if(['#s-text','#s-qty','#s-note','#s-unit'].some(function(q){return $(q).value.trim()}))return;
+    $('#s-more').hidden=true;$('#s-catbox').hidden=true;$('#s-cat-t').textContent='Katalog';
+  }
   function collapse(){
     shiftId=null;daysAt.id=null;tipId=null;openK={};showAll={s:false,t:false};
     if(editing&&!dirty(document.querySelector('li.edit'))){
@@ -1172,7 +1196,7 @@ details.rcp li.it{padding:9px 2px}
       editing=null;
     }
     panel.shopping=panel.todos=null;buildPanel('shopping');buildPanel('todos');
-    $('#st-panel').hidden=true;$('#s-catbox').hidden=true;$('#s-cat-t').textContent='Katalog';
+    $('#st-panel').hidden=true;closeAdd();
     if(!$('#r-form').hidden&&!dirty($('#r-form')))closeForm();
     if(!dirty($('#bk-area')))$('#bk-area').replaceChildren();
     document.querySelectorAll('#r-list details[open]').forEach(function(d){d.open=false});
@@ -1213,8 +1237,23 @@ details.rcp li.it{padding:9px 2px}
   }catch(e){}
 
   /* ---------- Ereignisse ---------- */
-  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value,$('#s-note').value.trim());i.value='';$('#s-note').value='';$('#s-qty').value='';$('#s-unit').value='';updateSug()}});
-  $('#s-text').addEventListener('input',updateSug);
+  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value,$('#s-note').value.trim());i.value='';$('#s-note').value='';$('#s-qty').value='';$('#s-unit').value='';updateSug();closeAdd()}});
+  $('#s-text').addEventListener('input',function(){openAdd();updateSug()});
+  $('#s-text').addEventListener('focus',openAdd);
+  $('#s-text').addEventListener('click',openAdd);
+  /* Das Feld sitzt über der Navigation und beim Tippen direkt über der Tastatur */
+  function placeAdd(){
+    var v=window.visualViewport,vh=v?v.height:innerHeight,kb=v?innerHeight-v.height-v.offsetTop:0,st=document.documentElement.style;
+    var up=kb>80&&(!v||v.scale<1.05)&&$('#s-new').contains(document.activeElement);
+    st.setProperty('--addb',(up?kb:$('nav').offsetHeight)+'px');st.setProperty('--vvh',vh+'px');
+  }
+  if(window.visualViewport)['resize','scroll'].forEach(function(n){visualViewport.addEventListener(n,placeAdd)});
+  window.addEventListener('resize',placeAdd);
+  ['focusin','focusout'].forEach(function(n){$('#s-new').addEventListener(n,function(){setTimeout(placeAdd,0)})});
+  placeAdd();
+  /* Erst beim Klick schliessen, sonst rutscht die Liste unter dem Finger weg */
+  document.addEventListener('click',function(e){if(e.composedPath().indexOf($('#s-new'))<0)closeAdd()});
+  $('main').addEventListener('click',function(){}); // iPhone meldet Tippen neben Knöpfe sonst nicht
   $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat-t').textContent=b.hidden?'Katalog':'Schliessen';buildCat()});
   $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
   $('#s-note').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
@@ -1291,7 +1330,7 @@ details.rcp li.it{padding:9px 2px}
           if(n&&cur&&cur.name===nm){cur.name=n.slice(0,40);save('stores',cur);toast('Laden erkannt: '+cur.name);renderStores();renderShop()}
         });
         SS.cur=id;SS.last=id;SS.act=Date.now();saveSS();tellShopping(nm);
-        toast('Neuer Laden gespeichert: '+nm+'. Umbenennen unter „Läden“.',null,4500);
+        toast('Neuer Laden gespeichert: '+nm+'. Umbenennen über das Laden-Symbol oben.',null,4500);
       }
       renderStores();renderShop();
     },function(why){btn.disabled=false;toast(why==='denied'?'Standort ist nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.':why==='timeout'?'Standort nicht gefunden. GPS einschalten und nochmals tippen.':'Standort nicht verfügbar. GPS einschalten und nochmals tippen.',null,5000)});
@@ -1309,7 +1348,8 @@ details.rcp li.it{padding:9px 2px}
   function renderStores(){
     var lbl=$('#st-lbl');if(!lbl)return;
     var a=activeStore(),x=a&&storeById(a);
-    lbl.textContent=x?x.name+' · Fertig':'Jetzt einkaufen';
+    lbl.replaceChildren(x?h('small',null,x.name):'',x?'Fertig':'Los');
+    $('#st-go').setAttribute('aria-label',x?x.name+': Einkauf beenden':'Jetzt einkaufen');
     $('#st-ic').innerHTML=x?'<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16 9.500"/>':'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
     var box=$('#st-list');if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
     box.replaceChildren();$('#st-none').hidden=S.stores.length>0;
