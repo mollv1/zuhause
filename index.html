@@ -174,11 +174,11 @@ h3{color:var(--mut)}
 #cal small{color:var(--mut);font-size:13px}
 #cal div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
 #t-list li.it:has(>.days){flex-wrap:wrap;row-gap:10px}
-#t-list .days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex:0 0 100%}
+/* gleiche Breite und Feldgrösse wie #cal beim Halten */
+#t-list .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;flex:0 0 calc(100% + 11px);margin:0 -4px 0 -7px}
 .day{padding:6px 0;border:none;border-radius:10px;font-size:15px;font-weight:400;line-height:1.25;background:var(--acc2);color:var(--ink);box-shadow:none;min-width:0}
 .day i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
 .day.we{font-weight:700}
-#t-list .days .day{min-height:46px}
 #cal span.on{background:var(--acc);color:#fff}
 #cal span.on i{color:inherit}
 #cal span.no{visibility:hidden}
@@ -863,7 +863,7 @@ details.rcp li.it{padding:9px 2px}
     sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
-  /* Antippen von «Verschieben» zeigt die nächsten fünf Tage, wie im Android-Widget */
+  /* Antippen von «Verschieben» zeigt die nächsten sieben Tage, gleich gross wie beim Halten */
   var shiftId=null;
   function dayCell(d,tag,attrs){
     var w=d.getDay();attrs.class=(attrs.class||'')+' day'+(w===0||w===6?' we':'');
@@ -871,7 +871,7 @@ details.rcp li.it{padding:9px 2px}
   }
   function nextDays(t){
     var n=new Date(),box=h('div',{class:'days'});
-    for(var k=1;k<=5;k++)(function(d){
+    for(var k=1;k<=7;k++)(function(d){
       box.append(dayCell(d,'button',{type:'button','aria-label':d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'}),onclick:function(){moveTodo(t,ymd(d))}}));
     })(new Date(n.getFullYear(),n.getMonth(),n.getDate()+k));
     return box;
