@@ -2,33 +2,43 @@ package io.github.mollv1.zuhause;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.time.format.TextStyle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
-/** «Verschieben» bei fälligen To-dos: Der Knopf klappt eine Auswahl auf, ein Tipp darauf setzt das neue Datum. */
+/** «Verschieben» bei fälligen To-dos: Der Knopf klappt die nächsten Tage auf, ein Tipp darauf setzt das neue Datum. */
 final class Shift {
-    /** Zusatz im Intent einer Zeile: OPEN oder die gewählte Beschriftung. */
+    /** Zusatz im Intent einer Zeile: OPEN oder das gewählte Datum. */
     static final String EXTRA = "s", OPEN = "?";
+    static final int DAYS = 5;
     private static final String STATE = "shift";
     private static final long OPEN_FOR = 5 * 60_000L;
 
-    /** Auswahl ohne doppelte Tage. Gleich wie laterDays in der Web-App. */
-    static Map<String, String> options(String today) {
-        LocalDate d = LocalDate.parse(today);
-        int w = d.getDayOfWeek().getValue(); // Montag 1 bis Sonntag 7
-        Map<String, String> o = new LinkedHashMap<>();
-        o.put("Morgen", d.plusDays(1).toString());
-        if (w < 5) o.put("Wochenende", d.plusDays(6 - w).toString());
-        if (w < 7) o.put("Nächste Woche", d.plusDays(8 - w).toString());
-        if (w >= 6) o.put("Nächsten Sa.", d.with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.SATURDAY)).toString());
-        return o;
+    /** Die nächsten Tage ab morgen. */
+    static List<LocalDate> days(String today) {
+        List<LocalDate> l = new ArrayList<>();
+        for (int i = 1; i <= DAYS; i++) l.add(LocalDate.parse(today).plusDays(i));
+        return l;
+    }
+
+    /** Beschriftung wie im Kalender der App: Wochentag klein über der Zahl, Wochenende fett. */
+    static CharSequence label(LocalDate d) {
+        String day = d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.GERMAN).replace(".", "");
+        SpannableString s = new SpannableString(day + "\n" + d.getDayOfMonth());
+        s.setSpan(new RelativeSizeSpan(0.75f), 0, day.length(), 0);
+        if (d.getDayOfWeek().getValue() >= 6) s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), 0);
+        return s;
     }
 
     static boolean isOpen(Context c, String id) {
@@ -44,15 +54,14 @@ final class Shift {
             p.edit().putString(STATE, isOpen(c, id) ? "" : System.currentTimeMillis() + " " + id).commit();
             return false;
         }
-        String due = options(Toggle.today()).get(choice);
-        if (due == null) return false; // Auswahl stammt noch von einem anderen Tag
+        if (choice == null || choice.compareTo(Toggle.today()) <= 0) return false; // Auswahl stammt noch von einem früheren Tag
         synchronized (Store.LOCK) {
             try {
                 JSONArray rows = new JSONArray(p.getString(Store.ROWS, "[]")), ops = new JSONArray(p.getString(Store.OPS, "[]"));
                 JSONObject r = Toggle.find(rows, Widget.TODOS, id);
                 if (r == null) return false;
-                show(r, due);
-                ops.put(new JSONObject().put("c", "todos").put("id", id).put("due", due));
+                show(r, choice);
+                ops.put(new JSONObject().put("c", "todos").put("id", id).put("due", choice));
                 return p.edit().putString(Store.ROWS, rows.toString()).putString(Store.OPS, ops.toString()).remove(STATE).commit();
             } catch (JSONException e) {
                 return false;

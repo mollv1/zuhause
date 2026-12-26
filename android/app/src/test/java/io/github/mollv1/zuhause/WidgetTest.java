@@ -64,11 +64,10 @@ public class WidgetTest {
     }
 
     @Test
-    public void shiftOffersNoDayTwice() {
-        assertEquals("{Morgen=2026-12-22, Wochenende=2026-12-26, Nächste Woche=2026-12-28}", Shift.options("2026-12-21").toString());
-        assertEquals("{Morgen=2026-12-26, Nächste Woche=2026-12-28}", Shift.options("2026-12-25").toString());
-        assertEquals("{Morgen=2026-12-27, Nächste Woche=2026-12-28, Nächsten Sa.=2027-01-02}", Shift.options("2026-12-26").toString());
-        assertEquals("{Morgen=2026-12-28, Nächsten Sa.=2027-01-02}", Shift.options("2026-12-27").toString());
+    public void shiftOffersTheNextFiveDays() {
+        StringBuilder got = new StringBuilder();
+        for (java.time.LocalDate d : Shift.days("2026-12-29")) got.append(d).append(' ').append(Shift.label(d).toString().replace("\n", " ")).append("; ");
+        assertEquals("2026-12-30 Mi 30; 2026-12-31 Do 31; 2027-01-01 Fr 1; 2027-01-02 Sa 2; 2027-01-03 So 3; ", got.toString());
     }
 
     @Test
@@ -83,8 +82,8 @@ public class WidgetTest {
         assertFalse(Shift.tap(c, "2", Shift.OPEN));
         assertFalse(Shift.isOpen(c, "2"));
         Shift.tap(c, "2", Shift.OPEN);
-        assertFalse(Shift.tap(c, "2", "Gibt es nicht"));
-        assertTrue(Shift.tap(c, "2", "Morgen"));
+        assertFalse(Shift.tap(c, "2", Toggle.today()));
+        assertTrue(Shift.tap(c, "2", Shift.days(Toggle.today()).get(0).toString()));
         assertFalse(Shift.isOpen(c, "2"));
         assertEquals(3, Rows.items(Store.rows(c), Widget.TODOS, "todos").length());
         assertFalse(Rows.items(Store.rows(c), Widget.TODOS, "todos").getJSONObject(0).getBoolean("b"));

@@ -9,7 +9,8 @@ import android.widget.RemoteViewsService;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.Iterator;
+import java.time.LocalDate;
+import java.util.List;
 
 /** Einträge für Android 11 und älter. Neuere Versionen bekommen sie direkt, siehe Widget.views. */
 public class RowsService extends RemoteViewsService {
@@ -28,16 +29,14 @@ public class RowsService extends RemoteViewsService {
         v.setOnClickFillInIntent(R.id.row, new Intent().putExtra("v", view).putExtra("id", id));
         boolean due = r.optBoolean("b"), open = due && Shift.isOpen(c, id);
         v.setViewVisibility(R.id.shift, due ? View.VISIBLE : View.GONE);
-        v.setViewVisibility(R.id.options, open ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.days, open ? View.VISIBLE : View.GONE);
         if (due) v.setOnClickFillInIntent(R.id.shift, shift(view, id, Shift.OPEN));
         if (open) {
-            Iterator<String> o = Shift.options(Toggle.today()).keySet().iterator();
-            for (int button : new int[]{R.id.option1, R.id.option2, R.id.option3}) {
-                v.setViewVisibility(button, o.hasNext() ? View.VISIBLE : View.GONE);
-                if (!o.hasNext()) continue;
-                String label = o.next();
-                v.setTextViewText(button, label);
-                v.setOnClickFillInIntent(button, shift(view, id, label));
+            int[] buttons = {R.id.day1, R.id.day2, R.id.day3, R.id.day4, R.id.day5};
+            List<LocalDate> days = Shift.days(Toggle.today());
+            for (int i = 0; i < buttons.length; i++) {
+                v.setTextViewText(buttons[i], Shift.label(days.get(i)));
+                v.setOnClickFillInIntent(buttons[i], shift(view, id, days.get(i).toString()));
             }
         }
         return v;

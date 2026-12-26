@@ -48,7 +48,7 @@
             android:visibility="gone" />
     </LinearLayout>
     <LinearLayout
-        android:id="@+id/options"
+        android:id="@+id/days"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -57,49 +57,69 @@
         android:paddingBottom="8dp"
         android:visibility="gone">
         <TextView
-            android:id="@+id/option1"
+            android:id="@+id/day1"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="46dp"
             android:layout_marginStart="3dp"
             android:layout_marginEnd="3dp"
             android:layout_weight="1"
-            android:background="@drawable/tab_on"
-            android:ellipsize="end"
+            android:background="@drawable/day_bg"
             android:gravity="center"
-            android:maxLines="1"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp" />
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
         <TextView
-            android:id="@+id/option2"
+            android:id="@+id/day2"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="46dp"
             android:layout_marginStart="3dp"
             android:layout_marginEnd="3dp"
             android:layout_weight="1"
-            android:background="@drawable/tab_on"
-            android:ellipsize="end"
+            android:background="@drawable/day_bg"
             android:gravity="center"
-            android:maxLines="1"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp" />
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
         <TextView
-            android:id="@+id/option3"
+            android:id="@+id/day3"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="46dp"
             android:layout_marginStart="3dp"
             android:layout_marginEnd="3dp"
             android:layout_weight="1"
-            android:background="@drawable/tab_on"
-            android:ellipsize="end"
+            android:background="@drawable/day_bg"
             android:gravity="center"
-            android:maxLines="1"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp" />
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
+        <TextView
+            android:id="@+id/day4"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/day_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
+        <TextView
+            android:id="@+id/day5"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/day_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
     </LinearLayout>
 </LinearLayout>

@@ -109,14 +109,16 @@ public class WidgetOnDeviceTest {
                 + "{'k':'item','v':'todos','l':'todos','id':'1','t':'Altglas','s':'24.12.','w':true,'b':true},"
                 + "{'k':'item','v':'todos','l':'todos','id':'2','t':'Lampe','s':''}]");
         waitFor("[Altglas, Verschieben, Lampe]");
-        String all = "[Altglas, Verschieben, " + String.join(", ", Shift.options(Toggle.today()).keySet()) + ", Lampe]";
+        List<String> days = new ArrayList<>();
+        for (java.time.LocalDate d : Shift.days(Toggle.today())) days.add(Shift.label(d).toString());
+        String all = "[Altglas, Verschieben, " + String.join(", ", days) + ", Lampe]";
         tap("Verschieben");
         waitFor(all);
         tap("Verschieben");
         waitFor("[Altglas, Verschieben, Lampe]");
         tap("Verschieben");
         waitFor(all);
-        tap("Morgen");
+        tap(days.get(4));
         waitFor("[Altglas, Lampe]");
         host.deleteHost();
     }
@@ -142,6 +144,8 @@ public class WidgetOnDeviceTest {
             f.addView(widget, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1100));
             a.setContentView(f);
         });
+        // Auf langsamen Emulatoren kommt der erste Aufruf von Android manchmal erst nach dem Zeitlimit
+        Widget.redraw(c);
     }
 
     /** Genau dieser Tab ist markiert, und das bleibt so. */
@@ -186,7 +190,7 @@ public class WidgetOnDeviceTest {
 
     private View find(View v, String text) {
         if (v.getVisibility() != View.VISIBLE) return null;
-        if (v instanceof TextView && text.contentEquals(((TextView) v).getText())) return v;
+        if (v instanceof TextView && text.equals(((TextView) v).getText().toString())) return v;
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
             View f = find(((ViewGroup) v).getChildAt(i), text);
             if (f != null) return f;
