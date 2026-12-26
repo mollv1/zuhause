@@ -849,6 +849,19 @@ details.rcp li.it{padding:9px 2px}
     sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
+  /* Neue Termine für Überfälliges. Freitags ist morgen schon Wochenende, am Wochenende selbst gilt das nächste. */
+  function laterDays(now){
+    function plus(n){return ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+n))}
+    var w=now.getDay(),o=[['Morgen',plus(1)]];
+    if(w!==5)o.push([w===6||w===0?'Nächsten Sa.':'Wochenende',plus(w===6?7:6-w)]);
+    return o;
+  }
+  function moveTodo(t,due){
+    save('todos',Object.assign({},t,{due:due}));
+    toast('Verschoben auf '+dueLabel(due),function(){
+      var n=S.todos.find(function(x){return x.id===t.id});if(n)save('todos',Object.assign({},n,{due:t.due}));
+    },4500);
+  }
   /* 0 überfällig und hoch, 1 überfällig, 2 hoch, 3 mittel, 4 niedrig */
   function todoGroup(t,today){var p=+t.prio||2;return t.due&&t.due<today?(p===1?0:1):p+1}
   function renderTodos(){
@@ -866,7 +879,10 @@ details.rcp li.it{padding:9px 2px}
       meta.forEach(function(x,i){if(i)m.append(' · ');m.append(x)});
       return h('li',{class:'it','data-id':t.id},
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
-        h('div',{class:'tx'},t.text,meta.length?m:null),
+        h('div',{class:'tx'},t.text,meta.length?m:null,
+          t.due&&t.due<today?h('div',{class:'chips',style:'margin-top:8px'},laterDays(new Date()).map(function(o){
+            return h('button',{class:'chip',type:'button','aria-label':t.text+' verschieben: '+o[0],onclick:function(){moveTodo(t,o[1])}},o[0]);
+          })):null),
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'todos',id:t.id};renderTodos()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'));
     }
