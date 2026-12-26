@@ -49,7 +49,7 @@ window.ZH_FIREBASE = {
 1. Öffne die App und wähle **Konto erstellen**. Gib deinen Namen, deine E-Mail und ein Passwort ein.
 2. Die App meldet „Kein Zugriff“. Das ist richtig, denn die Regeln sind noch gesperrt.
 3. Gehe in der App auf **⚙️ → Konto** und tippe bei der Konto-ID auf **Kopieren**. Schicke sie dir selbst oder notiere sie.
-4. Schicke deiner Frau den Link zur App. Sie erstellt auf die gleiche Weise ihr Konto und schickt dir ihre Konto-ID.
+4. Schicke deiner Mitbewohnerin oder deinem Mitbewohner den Link zur App. Dort das Konto auf die gleiche Weise erstellen und dir die Konto-ID schicken.
 5. Gehe in Firebase auf **Firestore Database → Regeln** und ersetze den ganzen Text durch den Inhalt der Datei `firestore.rules` aus dem Ordner. Tausche die beiden Platzhalter gegen eure Konto-IDs aus. Klicke **Veröffentlichen**.
 6. Lade die App auf beiden Handys neu. Oben steht jetzt „Gemeinsam synchronisiert“.
 
@@ -74,7 +74,7 @@ Hinweis: In einer auf dem Startbildschirm installierten App klappt die Google-An
 
 ## Rezepte aus der Claude-App
 
-Lass dir in der Claude-App ein Rezept geben und bitte um einen Link für die Zuhause-App. Tippe auf den Link: Das Rezept wird im Tab **Rezepte** für euch beide gespeichert. Du klappst es auf, wählst die Zutaten und setzt sie auf die Einkaufsliste. Hast du den Link nur kopiert, füge ihn im Tab Rezepte ins Feld ein.
+Lass dir in der Claude-App ein Rezept geben und bitte um einen Link für die Zuhause-App. Tippe auf den Link: Das Rezept wird im Tab **Rezepte** für alle im Haushalt gespeichert. Du klappst es auf, wählst die Zutaten und setzt sie auf die Einkaufsliste. Hast du den Link nur kopiert, füge ihn im Tab Rezepte ins Feld ein.
 
 Format des Links: `https://DEIN-NAME.github.io/zuhause/#rezept=Titel|Portionen|Zutat:Menge;Zutat:Menge|Schritt~Schritt`
 

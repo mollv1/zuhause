@@ -302,7 +302,7 @@ details.rcp li.it{padding:9px 2px}
   <button id="r-new" class="pri" type="button" style="width:100%;margin:10px 0 2px">+ Rezept hinzufügen</button>
   <div class="card" id="r-tools" hidden>
     <input type="search" id="r-q" placeholder="Nach Zutaten filtern" autocomplete="off" aria-label="Nach Zutaten filtern">
-    <p class="hint" style="margin:6px 0 0">Mehrere Zutaten mit Komma trennen.</p>
+    <p class="hint" style="margin:6px 0 0">Mehrere mit Komma trennen.</p>
     <select id="r-sort" aria-label="Sortierung" style="margin-top:8px"><option value="new">Neueste zuerst</option><option value="az">A bis Z</option></select>
   </div>
   <div id="r-list"></div>
@@ -312,10 +312,10 @@ details.rcp li.it{padding:9px 2px}
 <section id="v-einstellungen">
   <h2>Konto</h2>
   <div class="card">
-    <p class="hint" style="margin-top:0" id="acct-info">Nicht verbunden. Die Daten bleiben nur auf diesem Gerät. Die Einrichtung steht in der Anleitung SETUP.md.</p>
+    <p class="hint" style="margin-top:0" id="acct-info">Nicht verbunden, Daten nur auf diesem Gerät. Einrichtung: siehe SETUP.md.</p>
     <div id="acct-box" hidden>
       <div class="row"><input type="text" id="acct-name" placeholder="Anzeigename" maxlength="40"><button id="acct-save">Speichern</button></div>
-      <p class="hint">Deine Konto-ID (für die Zugriffsregeln in Firebase):</p>
+      <p class="hint">Deine Konto-ID:</p>
       <div class="row"><input type="text" id="acct-uid" readonly><button id="acct-copy">Kopieren</button></div>
       <button class="rs" id="acct-out">Abmelden</button>
     </div>
@@ -324,7 +324,7 @@ details.rcp li.it{padding:9px 2px}
   <h2>Benachrichtigungen</h2>
   <div class="card">
     <div class="row"><button id="pn-btn" class="pri">Einschalten</button></div>
-    <p class="hint" id="pn-info">Übersicht offener To-dos um 8 und 12 Uhr, bei neuen Zuweisungen und wenn jemand «Jetzt einkaufen» antippt.</p>
+    <p class="hint" id="pn-info">Offene To-dos um 8 und 12 Uhr, neue Zuweisungen und wenn jemand einkaufen geht.</p>
     <div id="gh-box" hidden>
       <p class="hint" id="gh-info"></p>
       <div class="row"><input type="password" id="gh-tok" placeholder="GitHub-Token" aria-label="GitHub-Token" autocomplete="off"><button id="gh-save">Speichern</button></div>
@@ -336,13 +336,13 @@ details.rcp li.it{padding:9px 2px}
   <h2>Widget</h2>
   <div class="card">
     <div class="row"><button id="wd-btn" class="pri">Widget verbinden</button></div>
-    <p class="hint">Zeigt Einkaufslisten und offene To-dos in zwei Widgets auf dem Startbildschirm, auch zum Abhaken. Einmal verbinden genügt.</p>
+    <p class="hint">Für Einkauf und To-dos auf dem Startbildschirm. Einmal verbinden genügt.</p>
   </div>
   </div>
 
-  <h2>Mit deiner Frau teilen</h2>
+  <h2>Mit Mitbewohner:in teilen</h2>
   <div class="card">
-    <p class="hint" style="margin-top:0">Schick ihr diesen Link. Sie legt damit ein Konto mit ihrer E-Mail an. Damit sie Zugriff bekommt, trägst du ihre Konto-ID einmal in die Firebase-Regeln ein (siehe SETUP.md).</p>
+    <p class="hint" style="margin-top:0">Link schicken, Konto erstellen lassen, dann die Konto-ID in die Firebase-Regeln eintragen (siehe SETUP.md).</p>
     <div class="row"><input type="text" id="lnk" readonly><button id="lnk-copy">Kopieren</button></div>
     <p class="hint" style="margin-bottom:0">Status: <span id="set-sync">…</span></p>
   </div>
@@ -350,32 +350,32 @@ details.rcp li.it{padding:9px 2px}
   <h2>Als App installieren</h2>
   <div class="card">
     <button class="pri" id="inst" hidden style="width:100%;margin-bottom:8px">Installieren</button>
-    <p class="hint" style="margin:0">iPhone: In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Android: In Chrome Menü ⋮ öffnen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p>
+    <p class="hint" style="margin:0">iPhone: Safari → Teilen → „Zum Home-Bildschirm“.<br>Android: Chrome → ⋮ → „App installieren“.</p>
   </div>
 
   <h2>Anzeige</h2>
   <div class="card">
-    <label class="set-row"><input type="checkbox" id="p-learn"><span>Reihenfolge aus dem Einkauf lernen<small>Die Liste richtet sich nach der Reihenfolge, in der ihr abhakt. Von Hand geordnete Listen bleiben, wie sie sind.</small></span></label>
-    <label class="set-row"><input type="checkbox" id="p-auto"><span>Abgehakte Artikel sofort ausblenden<small>Gilt nur auf diesem Gerät. Die Statistik bleibt erhalten.</small></span></label>
-    <div class="set-row" style="align-items:center"><span>Darstellung<small>Automatisch folgt der Einstellung deines Handys.</small></span><select id="p-theme" aria-label="Darstellung"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
-    <label class="set-row"><input type="checkbox" id="p-rem"><span>Erinnerung oben anzeigen<small>Zeigt fällige und überfällige To-dos beim Öffnen der App.</small></span></label>
+    <label class="set-row"><input type="checkbox" id="p-learn"><span>Reihenfolge aus dem Einkauf lernen<small>Gilt nicht für von Hand geordnete Listen.</small></span></label>
+    <label class="set-row"><input type="checkbox" id="p-auto"><span>Abgehakte Artikel sofort ausblenden<small>Nur auf diesem Gerät.</small></span></label>
+    <div class="set-row" style="align-items:center"><span>Darstellung</span><select id="p-theme" aria-label="Darstellung"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
+    <label class="set-row"><input type="checkbox" id="p-rem"><span>Erinnerung oben anzeigen<small>Fällige und überfällige To-dos.</small></span></label>
   </div>
 
   <h2>Sicherung</h2>
   <div class="card">
     <div class="row"><button id="bk-copy">Sicherung kopieren</button><button id="bk-restore">Sicherung einlesen</button></div>
     <div id="bk-area"></div>
-    <p class="hint" style="margin-bottom:0">Die Sicherung ist ein Text mit allen Listen, To-dos und Artikeln. Speichere ihn in einer Notiz. Beim Einlesen werden die Daten zu den vorhandenen hinzugefügt.</p>
+    <p class="hint" style="margin-bottom:0">Enthält Listen, To-dos und Artikel als Text, zum Beispiel für eine Notiz. Einlesen ergänzt die vorhandenen Daten.</p>
   </div>
 
   <h2>Zurücksetzen</h2>
   <div class="card">
-    <p class="hint" style="margin-top:0">Achtung: Das gilt für alle im Haushalt, weil die Daten gemeinsam sind. Jede Aktion verlangt eine zweite Bestätigung.</p>
+    <p class="hint" style="margin-top:0">Achtung: Gilt für alle im Haushalt.</p>
     <button class="rs" id="rs-todo">Offene To-dos der aktuellen Liste löschen</button>
     <button class="rs" id="rs-shop">Aktuelle Einkaufsliste leeren</button>
     <button class="rs" id="rs-stats">Statistik zurücksetzen</button>
     <button class="rs" id="rs-all">Alles zurücksetzen</button>
-    <p class="hint" style="margin-bottom:0">„Statistik“ löscht alle abgehakten Artikel und erledigten To-dos. „Alles“ löscht zusätzlich alle Listen und offenen Einträge. Die Personen im Haushalt bleiben erhalten.</p>
+    <p class="hint" style="margin-bottom:0">„Statistik“ löscht alles Abgehakte. „Alles“ löscht auch offene Einträge, Listen, Rezepte und Läden.</p>
   </div>
 </section>
 
@@ -478,7 +478,7 @@ details.rcp li.it{padding:9px 2px}
     mirror();render();
     if(db){try{await db.doc(coll+'/'+id).delete()}catch(e){toast('Konnte nicht gelöscht werden')}}
   }
-  function who(id){return id===me?'Ich':(names[id]||'Partner:in')}
+  function who(id){return id===me?'Ich':(names[id]||'Mitbewohner:in')}
   function others(){
     var ids=[];
     S.todos.forEach(function(t){[t.owner,t.doneBy].forEach(function(x){if(x&&x!==me&&ids.indexOf(x)<0)ids.push(x)})});
@@ -652,7 +652,7 @@ details.rcp li.it{padding:9px 2px}
     var box=$('#s-catbox');if(box.hidden)return;
     var top=box.scrollTop,open={};
     S.shopping.forEach(function(i){if(!i.done&&!i.archived&&inList('shopping',i))open[i.text.toLowerCase()]=1});
-    box.replaceChildren(h('p',{class:'hint'},'Nur Artikel, die grundsätzlich vegan sind. Prüfe im Laden trotzdem die Zutatenliste.'));
+    box.replaceChildren(h('p',{class:'hint'},'Grundsätzlich vegan. Prüfe im Laden trotzdem die Zutaten.'));
     CAT.forEach(function(c){
       box.append(h('h3',null,c[0]),h('div',{class:'chips',style:'margin-top:6px'},c[1].map(function(n){
         var has=!!open[n.toLowerCase()];
@@ -809,7 +809,7 @@ details.rcp li.it{padding:9px 2px}
     rec=rec.filter(function(t){return !due.some(function(o){return o.l.toLowerCase()===t.toLowerCase()})}).slice(0,8);
     var c=$('#s-chips');c.replaceChildren();
     rec.forEach(function(s){c.append(h('button',{class:'chip',onclick:function(){$('#s-text').value=s;updateSug();$('#s-qty').focus()}},s))});
-    $('#s-rec-h').textContent=rec.length?'Zuletzt gekauft':'Hier erscheinen später deine zuletzt gekauften Artikel.';
+    $('#s-rec-h').textContent=rec.length?'Zuletzt gekauft':'Zuletzt gekaufte Artikel erscheinen hier.';
     updateSug();buildCat();
   }
 
@@ -845,7 +845,7 @@ details.rcp li.it{padding:9px 2px}
     var sel=$('#t-for'),ids=others(),key=ids.join('|')+'|'+JSON.stringify(ids.map(function(i){return names[i]||''}));
     if(sel.dataset.key===key)return;
     var v=sel.value;sel.dataset.key=key;sel.replaceChildren(h('option',{value:'me'},'Für mich'));
-    ids.forEach(function(id){sel.append(h('option',{value:id},'Für '+(names[id]||'Partner:in')))});
+    ids.forEach(function(id){sel.append(h('option',{value:id},'Für '+(names[id]||'Mitbewohner:in')))});
     sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
@@ -879,7 +879,7 @@ details.rcp li.it{padding:9px 2px}
     var tx=h('input',{type:'text',maxlength:'120','aria-label':'To-do'});tx.value=t.text;
     var f=h('select',{'aria-label':'Für'});
     f.append(h('option',{value:'me'},'Mich'));
-    others().forEach(function(id){f.append(h('option',{value:id},names[id]||'Partner:in'))});
+    others().forEach(function(id){f.append(h('option',{value:id},names[id]||'Mitbewohner:in'))});
     f.append(h('option',{value:'shared'},'Alle'));
     var cur=t.shared?'shared':(t.owner===me?'me':t.owner);
     if(!Array.prototype.some.call(f.options,function(o){return o.value===cur}))f.append(h('option',{value:cur},names[cur]||'Andere Person'));
@@ -907,7 +907,7 @@ details.rcp li.it{padding:9px 2px}
   function fmatch(t){return filter==='all'||(filter==='mine'?mine(t):(t.owner===filter||!!t.shared))}
   function buildSeg(){
     var box=$('#t-seg');box.replaceChildren();
-    var opts=[['mine','Meine']].concat(others().map(function(id){return [id,names[id]||'Partner:in']}));
+    var opts=[['mine','Meine']].concat(others().map(function(id){return [id,names[id]||'Mitbewohner:in']}));
     if(!opts.some(function(o){return o[0]===filter}))filter='mine';
     opts.forEach(function(o){box.append(h('button',{class:o[0]===filter?'on':'',onclick:function(){filter=o[0];renderTodos()}},o[1]))});
   }
@@ -917,11 +917,11 @@ details.rcp li.it{padding:9px 2px}
     [me].concat(oth).forEach(function(id){
       var n=S.todos.filter(function(t){return !t.done&&!t.archived&&(t.owner===id||t.shared)}).length;
       box.append(h('div',{class:'row',style:'justify-content:space-between;padding:4px 0'},
-        h('span',null,id===me?'Ich':(names[id]||'Partner:in')),
+        h('span',null,id===me?'Ich':(names[id]||'Mitbewohner:in')),
         h('span',{class:'hint',style:'margin:0'},n+' offen')));
     });
     box.append(h('p',{class:'hint',style:'margin-bottom:0'},oth.length
-      ?'To-dos für „Alle“ sehen und erledigen beide. Oben wählst du, wessen To-dos du siehst. Mit „für“ beim Anlegen weist du eine Aufgabe einer Person zu.'
+      ?'Oben wählst du, wessen To-dos du siehst.'
       :'Noch niemand sonst. Link teilen: Einstellungen → Teilen.'));
   }
   function renderRem(){
@@ -1015,7 +1015,7 @@ details.rcp li.it{padding:9px 2px}
       if(!f&&list.length>10)box.append(h('button',{class:'ghost',onclick:function(){showAll[key]=!showAll[key];fill()}},showAll[key]?'Weniger anzeigen':'Alle '+list.length+' anzeigen'));
     }
     q.addEventListener('input',function(){qs[key]=q.value;fill()});
-    fill();card.append(q,box,h('p',{class:'hint',style:'margin-bottom:0'},'Tippe auf einen Eintrag für alle Daten.'));
+    fill();card.append(q,box,h('p',{class:'hint',style:'margin-bottom:0'},'Antippen zeigt alle Daten.'));
     return card;
   }
   function renderStats(){
@@ -1038,7 +1038,7 @@ details.rcp li.it{padding:9px 2px}
     var ct=h('div',{class:'card'},h('h3',null,'To-dos'));
     ct.append(h('div',{class:'tiles'},tile(doneT.length,'erledigt'),tile(openT.length,'offen'),tile(overdue,'überfällig')));
     var tt=doneT.filter(function(t){return t.doneAt&&t.ts&&t.doneAt>=t.ts});
-    if(tt.length){var avg=tt.reduce(function(a,t){return a+(t.doneAt-t.ts)},0)/tt.length;ct.append(h('p',{class:'hint'},'Durchschnittlich '+dur(avg)+' von der Erstellung bis zum Abhaken.'))}
+    if(tt.length){var avg=tt.reduce(function(a,t){return a+(t.doneAt-t.ts)},0)/tt.length;ct.append(h('p',{class:'hint'},'Im Schnitt nach '+dur(avg)+' erledigt.'))}
     if(doneT.length){
       var pp={};doneT.forEach(function(t){var id=t.doneBy||t.owner||me;pp[id]=(pp[id]||0)+1});
       var prow=Object.keys(pp).map(function(id){return {l:who(id),n:pp[id]}}).sort(function(a,b){return b.n-a.n});
@@ -1179,10 +1179,10 @@ details.rcp li.it{padding:9px 2px}
           if(n&&cur&&cur.name===nm){cur.name=n.slice(0,40);save('stores',cur);toast('Laden erkannt: '+cur.name);renderStores();renderShop()}
         });
         SS.cur=id;SS.last=id;SS.act=Date.now();saveSS();tellShopping(nm);
-        toast('Neuer Laden gespeichert: '+nm+'. Unter „Läden“ kannst du ihn umbenennen.',null,4500);
+        toast('Neuer Laden gespeichert: '+nm+'. Umbenennen unter „Läden“.',null,4500);
       }
       renderStores();renderShop();
-    },function(why){btn.disabled=false;toast(why==='denied'?'Standort ist nicht erlaubt. In den Browser-Einstellungen für diese Seite freigeben.':why==='timeout'?'Standort nicht gefunden. Bitte GPS einschalten, kurz warten und nochmals tippen.':'Standort nicht verfügbar. Bitte GPS einschalten und nochmals tippen.',null,5000)});
+    },function(why){btn.disabled=false;toast(why==='denied'?'Standort ist nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.':why==='timeout'?'Standort nicht gefunden. GPS einschalten und nochmals tippen.':'Standort nicht verfügbar. GPS einschalten und nochmals tippen.',null,5000)});
   }
   /* Der andere bekommt eine Nachricht und kann noch etwas auf die Liste setzen. Höchstens einmal in zwei Stunden. */
   async function tellShopping(name){
@@ -1570,7 +1570,7 @@ details.rcp li.it{padding:9px 2px}
       }else{
         if(!db||!me){toast('Bitte zuerst anmelden');b.disabled=false;return}
         // Ältere Android-App: Die Frage erscheint nie und es kommt keine Antwort
-        var warn=setTimeout(function(){b.disabled=false;toast('Keine Antwort von Android. Erlaube die Benachrichtigungen in den Handy-Einstellungen unter Apps, Zuhause.',null,9000)},8000);
+        var warn=setTimeout(function(){b.disabled=false;toast('Keine Antwort. Bitte erlauben unter Handy-Einstellungen → Apps → Zuhause.',null,9000)},8000);
         var p;try{p=await Notification.requestPermission()}finally{clearTimeout(warn)}
         if(p!=='granted'){toast('Nicht erlaubt');pnRefresh();b.disabled=false;return}
         var reg=await navigator.serviceWorker.ready;
@@ -1595,7 +1595,7 @@ details.rcp li.it{padding:9px 2px}
   }
   function ghRender(){
     $('#gh-box').hidden=!(db&&acct);
-    $('#gh-info').textContent=ghTok?'Sofort-Benachrichtigung ist eingerichtet, für euch beide.':'Sofort-Benachrichtigung: einmal einen GitHub-Token einfügen (Anleitung in SETUP.md). Er gilt für euch beide.';
+    $('#gh-info').textContent=ghTok?'Sofort-Nachrichten sind für alle eingerichtet.':'Für Sofort-Nachrichten einmal einen GitHub-Token einfügen (siehe SETUP.md).';
     $('#gh-tok').placeholder=ghTok?'Neuer Token':'GitHub-Token';$('#gh-del').hidden=!ghTok;
   }
   async function ghSave(){
@@ -1619,7 +1619,7 @@ details.rcp li.it{padding:9px 2px}
   function renderAcct(){
     var box=$('#acct-box');box.hidden=!acct;
     $('#acct-info').textContent=acct?'Angemeldet als '+(names[me]||acct.name||acct.email)+' ('+acct.email+').':
-      (window.ZH_FIREBASE?'Nicht angemeldet.':'Nicht verbunden. Die Daten bleiben nur auf diesem Gerät. Die Einrichtung steht in der Anleitung SETUP.md.');
+      (window.ZH_FIREBASE?'Nicht angemeldet.':'Nicht verbunden, Daten nur auf diesem Gerät. Einrichtung: siehe SETUP.md.');
     if(acct){$('#acct-uid').value=acct.uid;var nm=$('#acct-name');if(document.activeElement!==nm)nm.value=names[me]||acct.name||''}
   }
   function authMsg(e){

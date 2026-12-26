@@ -28,7 +28,7 @@ export function plan(todos, subs, names, meta, now, trips = []) {
   // 0) Jemand ist am Einkaufen. Nach 45 Minuten nützt die Nachricht nichts mehr
   for (const t of trips) {
     if (!t.by || !(t.ts > (meta.lastRun || 0)) || now - t.ts > 45 * 60e3) continue;
-    const m = { title: `${names[t.by] || 'Dein Partner'} ist am Einkaufen`, body: (t.store ? `Bei ${cut(t.store, 40)}. ` : '') + 'Fehlt noch etwas? Setz es auf die Liste.', tag: 'e-' + t.by, url: './#einkauf' };
+    const m = { title: `${names[t.by] || 'Mitbewohner:in'} ist am Einkaufen`, body: (t.store ? `Bei ${cut(t.store, 40)}. ` : '') + 'Fehlt noch etwas? Setz es auf die Liste.', tag: 'e-' + t.by, url: './#einkauf' };
     for (const u of subs) if (u !== t.by) add(u, m);
   }
 
@@ -36,9 +36,9 @@ export function plan(todos, subs, names, meta, now, trips = []) {
   for (const t of open) {
     const at = t.nts || t.ts || 0;
     if (!t.by || at <= (meta.lastRun || 0)) continue;
-    const who = names[t.by] || 'Dein Partner';
+    const who = names[t.by] || 'Mitbewohner:in';
     const to = t.shared ? subs.filter(u => u !== t.by) : (t.owner && t.owner !== t.by ? [t.owner] : []);
-    const info = [t.shared ? `Von ${who} für euch beide` : `Von ${who} für dich`];
+    const info = [t.shared ? `Von ${who} für alle` : `Von ${who} für dich`];
     if (t.due) info.push(dueText(t.due, z.day));
     if (t.prio === 1) info.push('wichtig');
     for (const u of to) add(u, { title: cut(t.text || 'Neues To-do', 80), body: info.join(' · '), tag: 'a-' + t.id });
