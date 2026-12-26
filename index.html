@@ -1256,6 +1256,20 @@ details.rcp li.it{padding:9px 2px}
   function termMatches(term,r){
     return (r.ing||[]).some(function(i){return textMatches(term,i.name)})||textMatches(term,r.title);
   }
+  /* Löffel, Prisen und Ähnliches kauft man nicht so ein: Auf die Liste kommt höchstens der Name. */
+  var SPOON=/(^|[^a-zäöü])(el|tl|kl|esslöffel|teelöffel|kaffeelöffel|msp|messerspitzen?|prisen?|schuss|spritzer|tropfen|zehen?|etwas|wenig|nach (geschmack|belieben|bedarf))(?![a-zäöü])/i;
+  function isSpoon(a){return SPOON.test(a||'')}
+  /* Kleine Mengen hat man meist zuhause, sie sind darum nicht vorausgewählt. */
+  function isSmall(i){
+    var a=String(i.amount||'').trim();
+    if(isSpoon(a))return true;
+    if(!a)return /^(meer|koch)?salz$|^(schwarzer |weisser )?pfeffer$|^salz (und|&) pfeffer$|^wasser$/i.test(String(i.name).trim());
+    if(/^wasser$/i.test(String(i.name).trim()))return true;
+    var m=/(\d+(?:[.,]\d+)?)\s*(mg|g|ml|cl|dl)(?![a-zäöü])/i.exec(a);if(!m)return false;
+    var v=parseFloat(m[1].replace(',','.')),u=m[2].toLowerCase();
+    return u==='mg'||u==='g'&&v<=20||u==='ml'&&v<=30||u==='cl'&&v<=3||u==='dl'&&v<=.3;
+  }
+  function addIng(name,amount){return addShopNote(name,isSpoon(amount)?'':amount)}
   var wantSv={};
   function fmtNum(x){
     if(x>=100)return String(Math.round(x));
@@ -1286,6 +1300,7 @@ details.rcp li.it{padding:9px 2px}
     var on=[],got=[],o={have:[],miss:[]},t0=Date.now()-RECENT;
     S.shopping.forEach(function(i){if(!i.done&&!i.archived)on.push(i.text);else if(i.doneAt>t0)got.push(i.text)});
     (r.ing||[]).forEach(function(i){
+      if(isSmall(i))return;
       function hit(t){return sameFood(t,i.name)}
       if(got.some(hit))o.have.push(i);else if(!on.some(hit))o.miss.push(i);
     });
@@ -1311,9 +1326,9 @@ details.rcp li.it{padding:9px 2px}
     box.append(h('div',{class:'row',style:'justify-content:space-between'},h('p',{class:'hint',style:'margin:0'},'Wie wäre es heute mit'),
       h('button',{class:'ghost',type:'button','aria-label':'Vorschlag schliessen',style:'margin:-8px -8px -8px 0',onclick:function(){tipId=null;renderTip();$('#r-today').focus()}},'✕')),h('b',{id:'r-tip-t',style:'font-size:19px;display:block;margin:2px 0 6px'},r.title));
     if(s.have.length)box.append(h('p',{class:'hint',style:'margin:0'},'Kürzlich gekauft: '+nm(s.have)));
-    box.append(h('p',{class:'hint',style:'margin:0 0 10px'},s.miss.length?'Fehlt vielleicht: '+nm(s.miss):'Alles gekauft oder schon auf der Liste.'));
+    box.append(h('p',{class:'hint',style:'margin:0 0 10px'},s.miss.length?'Fehlt vielleicht: '+nm(s.miss):'Alles Wichtige ist gekauft oder schon auf der Liste.'));
     if(s.miss.length)box.append(h('button',{class:'pri',type:'button',style:'width:100%;margin-bottom:8px',onclick:function(){
-      var n=0;s.miss.forEach(function(i){if(addShopNote(i.name,i.amount))n++});
+      var n=0;s.miss.forEach(function(i){if(addIng(i.name,i.amount))n++});
       toast(n+' Artikel zur Einkaufsliste hinzugefügt');renderTip();
     }},'Fehlendes auf die Einkaufsliste ('+s.miss.length+')'));
     box.append(h('div',{class:'row',style:'justify-content:space-between'},
@@ -1349,12 +1364,12 @@ details.rcp li.it{padding:9px 2px}
       }
       function upd(){var n=ul.querySelectorAll('.chk[aria-checked="true"]').length;btn.textContent='Auswahl zur Einkaufsliste ('+n+')';btn.disabled=!n}
       (r.ing||[]).forEach(function(i,k){
-        var c=h('button',{class:'chk',role:'checkbox','aria-checked':String(on[k]===undefined?true:on[k]),'aria-label':i.name,type:'button'},'✓');
+        var c=h('button',{class:'chk',role:'checkbox','aria-checked':String(on[k]===undefined?!isSmall(i):on[k]),'aria-label':i.name,type:'button'},'✓');
         c.addEventListener('click',function(){c.setAttribute('aria-checked',String(c.getAttribute('aria-checked')!=='true'));upd()});
         ul.append(h('li',{class:'it'},c,h('div',{class:'tx'},i.name,i.amount?h('small',null,scaleAmount(i.amount,f)):null)));
       });
       btn.addEventListener('click',function(){
-        var n=0;(r.ing||[]).forEach(function(i,k){if(ul.querySelectorAll('.chk')[k].getAttribute('aria-checked')==='true'&&addShopNote(i.name,scaleAmount(i.amount,f)))n++});
+        var n=0;(r.ing||[]).forEach(function(i,k){if(ul.querySelectorAll('.chk')[k].getAttribute('aria-checked')==='true'&&addIng(i.name,scaleAmount(i.amount,f)))n++});
         toast(n?n+' Artikel zur Einkaufsliste hinzugefügt':'Alles steht schon auf der Liste');
       });
       var edt=h('button',{class:'ghost',type:'button',style:'margin:8px 8px 0 0'},'Bearbeiten');
