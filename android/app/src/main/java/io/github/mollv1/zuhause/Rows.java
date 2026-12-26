@@ -13,7 +13,7 @@ import java.util.Map;
 /** Baut aus den Einträgen die Zeilen des Widgets. Gleiche Regeln wie in der Web-App. */
 final class Rows {
     /**
-     * Zeile: {k: head|item, v: einkauf|todos, l: Liste, t: Text, s: Zusatz, w: überfällig, id, d: abgehakt, a: wann, n: ID der Wiederholung}.
+     * Zeile: {k: head|item, v: einkauf|todos, l: Liste, t: Text, s: Zusatz, w: überfällig, b: fällig, also mit «Schieben», id, d: abgehakt, a: wann, n: ID der Wiederholung}.
      * Jede Liste hat eine Kopfzeile, auch wenn sie leer ist. Daraus entstehen die Tabs.
      */
     static JSONArray build(JSONArray shopping, JSONArray todos, JSONArray lists, String uid, String today) throws JSONException {
@@ -61,7 +61,8 @@ final class Rows {
                 boolean todo = Widget.TODOS.equals(view);
                 out.put(new JSONObject().put("k", "item").put("v", view).put("l", e.getKey()).put("id", i.optString("id"))
                         .put("t", i.optString("text")).put("s", todo ? due(due, today) : qty(i))
-                        .put("w", todo && !due.isEmpty() && due.compareTo(today) < 0));
+                        .put("w", todo && !due.isEmpty() && due.compareTo(today) < 0)
+                        .put("b", todo && !due.isEmpty() && due.compareTo(today) <= 0));
             }
         }
     }
@@ -113,7 +114,7 @@ final class Rows {
         return u.isEmpty() ? n : n + " " + u;
     }
 
-    private static String due(String d, String today) {
+    static String due(String d, String today) {
         if (d.isEmpty()) return "";
         if (d.equals(today)) return "heute";
         String[] p = d.split("-");

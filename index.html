@@ -168,6 +168,17 @@ h3{color:var(--mut)}
 #s-list li.it,#t-list li.it{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;gap:14px;box-shadow:var(--shadow);border-left:4px solid var(--gold)}
 #s-list li.it.drag{border:1.5px dashed var(--mut);background:transparent;box-shadow:none;opacity:.45}
 #s-list li.it.drag>*{opacity:0}
+#t-list .shift{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cal{position:fixed;z-index:60;left:12px;right:12px;padding:12px 10px;border-radius:18px;background:var(--card);border:1px solid var(--acc);box-shadow:0 14px 30px rgba(0,0,0,.28);text-align:center;pointer-events:none}
+#cal b{display:block;font-size:19px}
+#cal small{color:var(--mut);font-size:13px}
+#cal div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+#cal span{padding:6px 0;border-radius:10px;font-size:15px;line-height:1.25;background:var(--acc2)}
+#cal span i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
+#cal span.we{font-weight:700}
+#cal span.on{background:var(--acc);color:#fff}
+#cal span.on i{color:inherit}
+#cal span.no{visibility:hidden}
 #s-list li.it.lift{position:fixed;z-index:50;margin:0;box-sizing:border-box;pointer-events:none;opacity:.72;border-color:var(--acc);box-shadow:0 14px 30px rgba(0,0,0,.28);transform:scale(1.03)}
 #s-list li.it.done,#t-list li.it.done{background:transparent;box-shadow:none;border-left-color:var(--line);opacity:.6}
 #s-list li.it.edit,#t-list li.it.edit{border-left-color:var(--acc)}
@@ -849,15 +860,58 @@ details.rcp li.it{padding:9px 2px}
     sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
-  /* Neue Termine für Überfälliges. Freitags ist morgen schon Wochenende, am Wochenende selbst gilt das nächste. */
+  /* Auswahl bei «Schieben», ohne doppelte Tage. Gleich wie Shift.options im Android-Widget. */
+  var shiftId=null;
   function laterDays(now){
     function plus(n){return ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+n))}
     var w=now.getDay(),o=[['Morgen',plus(1)]];
-    if(w!==5)o.push([w===6||w===0?'Nächsten Sa.':'Wochenende',plus(w===6?7:6-w)]);
+    if(w>0&&w<5)o.push(['Wochenende',plus(6-w)]);
+    if(w>0)o.push(['Nächste Woche',plus(8-w)]);
+    if(w===0||w===6)o.push(['Nächsten Samstag',plus(w?7:6)]);
     return o;
   }
+  /* «Schieben» halten und nach rechts ziehen blättert Tag für Tag durch den Kalender. Loslassen setzt das Datum,
+     zurück auf heute bricht ab. Nur antippen öffnet die Auswahl. */
+  var sliding=false,skipTap=0;
+  function startSlide(e,t){
+    if(sliding||e.button>0)return;
+    e.preventDefault();
+    var x0=e.clientX,x=x0,pid=e.pointerId,extra=0,n=0,timer,now=new Date(),row=e.currentTarget.closest('li').getBoundingClientRect(),box=null,STEP=22;
+    function day(k){return new Date(now.getFullYear(),now.getMonth(),now.getDate()+k)}
+    function draw(){
+      if(!box){box=h('div',{id:'cal',role:'status'});document.body.append(box)}
+      var d=day(n),cells=h('div',null);
+      for(var k=n-3;k<=n+3;k++){var c=day(k),w=c.getDay();cells.append(h('span',{class:(k<0?'no':'')+(k===n?' on':'')+(w===0||w===6?' we':'')},h('i',null,c.toLocaleDateString('de-CH',{weekday:'short'}).replace('.','')),String(c.getDate())))}
+      box.replaceChildren(h('b',null,n===0?'Heute':d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'})),
+        h('small',null,n===0?'Nach rechts ziehen':n===1?'morgen':'in '+n+' Tagen'),cells);
+      var hh=box.offsetHeight;box.style.top=(row.top-hh-8>8?row.top-hh-8:Math.min(row.bottom+8,window.innerHeight-hh-8))+'px';
+    }
+    function upd(){
+      var v=Math.max(0,Math.min(365,Math.round((x-x0)/STEP)+extra));
+      if(v!==n||!box){n=v;draw();if(navigator.vibrate)try{navigator.vibrate(5)}catch(_){}}
+    }
+    function move(ev){if(ev.pointerId!==pid)return;x=ev.clientX;if(box||Math.abs(x-x0)>6)upd()}
+    function end(ev){
+      if(ev.pointerId!==pid)return;
+      clearInterval(timer);clearTimeout(hold);
+      window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);
+      sliding=false;
+      if(box){box.remove();skipTap=Date.now()}
+      if(ev.type==='pointerup'&&n>0)moveTodo(t,ymd(day(n)));else renderTodos();
+      if(!box&&ev.type==='pointerup'){skipTap=Date.now();shiftId=shiftId===t.id?null:t.id;renderTodos()}
+    }
+    sliding=true;
+    var hold=setTimeout(upd,250);
+    /* Am Rand läuft der Kalender von selbst weiter */
+    timer=setInterval(function(){
+      if(!box)return;
+      if(x>window.innerWidth-36){extra++;upd()}
+      else if(x<24&&n>0){extra--;upd()}
+    },170);
+    window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+  }
   function moveTodo(t,due){
-    save('todos',Object.assign({},t,{due:due}));
+    shiftId=null;save('todos',Object.assign({},t,{due:due}));
     toast('Verschoben auf '+dueLabel(due),function(){
       var n=S.todos.find(function(x){return x.id===t.id});if(n)save('todos',Object.assign({},n,{due:t.due}));
     },4500);
@@ -865,7 +919,7 @@ details.rcp li.it{padding:9px 2px}
   /* 0 überfällig und hoch, 1 überfällig, 2 hoch, 3 mittel, 4 niedrig */
   function todoGroup(t,today){var p=+t.prio||2;return t.due&&t.due<today?(p===1?0:1):p+1}
   function renderTodos(){
-    if(editBusy('#t-list'))return;
+    if(sliding||editBusy('#t-list'))return;
     buildSeg();
     var list=S.todos.filter(function(t){return inList('todos',t)&&!t.archived&&!t.done&&fmatch(t)});
     var today=todayS(),open=list.sort(function(a,b){return todoGroup(a,today)-todoGroup(b,today)||(a.due||'9999').localeCompare(b.due||'9999')||(a.prio-b.prio)||(a.ts-b.ts)});
@@ -880,8 +934,10 @@ details.rcp li.it{padding:9px 2px}
       return h('li',{class:'it','data-id':t.id},
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
         h('div',{class:'tx'},t.text,meta.length?m:null,
-          t.due&&t.due<today?h('div',{class:'chips',style:'margin-top:8px'},laterDays(new Date()).map(function(o){
-            return h('button',{class:'chip',type:'button','aria-label':t.text+' verschieben: '+o[0],onclick:function(){moveTodo(t,o[1])}},o[0]);
+          t.due&&t.due<=today?h('div',{class:'chips',style:'margin-top:8px'},
+            h('button',{class:'chip shift',type:'button','aria-expanded':String(shiftId===t.id),'aria-label':t.text+' schieben',onpointerdown:function(e){startSlide(e,t)},onclick:function(){if(Date.now()-skipTap<600)return;shiftId=shiftId===t.id?null:t.id;renderTodos()}},shiftId===t.id?'Schieben ▴':'Schieben ›››')):null,
+          t.due&&t.due<=today&&shiftId===t.id?h('div',{class:'chips',style:'margin-top:8px'},laterDays(new Date()).map(function(o){
+            return h('button',{class:'chip',type:'button',style:'background:var(--acc);color:#fff',onclick:function(){moveTodo(t,o[1])}},o[0]);
           })):null),
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'todos',id:t.id};renderTodos()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'));

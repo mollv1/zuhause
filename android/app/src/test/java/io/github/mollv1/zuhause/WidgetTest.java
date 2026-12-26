@@ -64,6 +64,44 @@ public class WidgetTest {
     }
 
     @Test
+    public void shiftOffersNoDayTwice() {
+        assertEquals("{Morgen=2026-12-22, Wochenende=2026-12-26, Nächste Woche=2026-12-28}", Shift.options("2026-12-21").toString());
+        assertEquals("{Morgen=2026-12-26, Nächste Woche=2026-12-28}", Shift.options("2026-12-25").toString());
+        assertEquals("{Morgen=2026-12-27, Nächste Woche=2026-12-28, Nächsten Samstag=2027-01-02}", Shift.options("2026-12-26").toString());
+        assertEquals("{Morgen=2026-12-28, Nächsten Samstag=2027-01-02}", Shift.options("2026-12-27").toString());
+    }
+
+    @Test
+    public void shiftChangesOnlyTheDate() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Store.prefs(c).edit().putString(Store.ROWS, sample().toString()).commit();
+        // Nur Fälliges hat den Knopf: «Ohne Datum» nicht
+        assertFalse(Rows.items(Store.rows(c), Widget.TODOS, "todos").getJSONObject(1).getBoolean("b"));
+        assertTrue(Rows.items(Store.rows(c), Widget.TODOS, "todos").getJSONObject(2).getBoolean("b"));
+        assertFalse(Shift.tap(c, "2", Shift.OPEN));
+        assertTrue(Shift.isOpen(c, "2"));
+        assertFalse(Shift.tap(c, "2", Shift.OPEN));
+        assertFalse(Shift.isOpen(c, "2"));
+        Shift.tap(c, "2", Shift.OPEN);
+        assertFalse(Shift.tap(c, "2", "Gibt es nicht"));
+        assertTrue(Shift.tap(c, "2", "Morgen"));
+        assertFalse(Shift.isOpen(c, "2"));
+        assertEquals(3, Rows.items(Store.rows(c), Widget.TODOS, "todos").length());
+        assertFalse(Rows.items(Store.rows(c), Widget.TODOS, "todos").getJSONObject(0).getBoolean("b"));
+        JSONObject op = new JSONArray(Store.prefs(c).getString(Store.OPS, "")).getJSONObject(0);
+        String due = op.getString("due");
+        // Ein frisch geladener, noch alter Stand zeigt das neue Datum trotzdem
+        JSONArray fresh = sample();
+        Toggle.reapply(fresh, new JSONArray().put(op));
+        assertFalse(Rows.items(fresh, Widget.TODOS, "todos").getJSONObject(0).getBoolean("b"));
+        JSONArray w = Toggle.writes(todo(false, false), false, op, "ich", "2026-12-25");
+        assertEquals(1, w.length());
+        assertEquals("[\"due\"]", w.getJSONObject(0).getJSONObject("updateMask").getJSONArray("fieldPaths").toString());
+        assertEquals(due, w.getJSONObject(0).getJSONObject("update").getJSONObject("fields").getJSONObject("due").getString("stringValue"));
+        assertEquals(0, Toggle.writes(todo(true, false), false, op, "ich", "2026-12-25").length());
+    }
+
+    @Test
     public void overviewStartsOncePerSlot() throws Exception {
         java.time.ZonedDateTime d = java.time.ZonedDateTime.of(2026, 12, 25, 7, 59, 0, 0, Overview.ZONE);
         assertEquals(0, Overview.slot(d));
@@ -207,6 +245,7 @@ public class WidgetTest {
         Store.prefs(c).edit().putString(Store.TOKEN, "x").putString(Store.ROWS, sample().toString())
                 .putLong(Store.TIME, System.currentTimeMillis()).commit();
         assertTrue(Toggle.tap(c, view, view.equals(Widget.SHOP) ? "1" : "4"));
+        Shift.tap(c, "2", Shift.OPEN);
         View w = Widget.views(c, view, 7).apply(c, new FrameLayout(c));
         // Die Zeilen liefert auf dem Handy der RowsService, hier werden sie direkt eingesetzt.
         RowsService.Factory f = new RowsService.Factory(c, view, 7);

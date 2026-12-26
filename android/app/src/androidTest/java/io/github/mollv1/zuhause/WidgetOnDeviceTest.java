@@ -43,6 +43,7 @@ public class WidgetOnDeviceTest {
     private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
     private final Context c = ins.getTargetContext();
     private AppWidgetHostView widget;
+    private AppWidgetHost host;
 
     /** «Einschalten» in der Web-App: Chrome startet diese Abfrage und wartet auf ihre Antwort. */
     @Test
@@ -72,26 +73,7 @@ public class WidgetOnDeviceTest {
                 + "{'k':'head','v':'einkauf','l':'l1','t':'Baumarkt'},"
                 + "{'k':'item','v':'einkauf','l':'l1','id':'3','t':'Schrauben','s':''},"
                 + "{'k':'head','v':'einkauf','l':'l2','t':'Leer'}]";
-        // Ohne Anmeldung greift der Test nie auf das Netz zu
-        Store.prefs(c).edit().clear().putString(Store.ROWS, new JSONArray(rows).toString()).commit();
-        try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand("appwidget grantbind --package " + c.getPackageName() + " --user 0");
-             FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
-            while (in.read() >= 0) { /* bis zum Ende warten */ }
-        }
-        AppWidgetManager m = AppWidgetManager.getInstance(c);
-        AppWidgetHost host = new AppWidgetHost(c, 77);
-        host.deleteHost();
-        int id = host.allocateAppWidgetId();
-        assertTrue("binden", m.bindAppWidgetIdIfAllowed(id, new ComponentName(c, Widget.class)));
-        Activity a = ins.startActivitySync(new Intent(c, ConnectActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        ins.runOnMainSync(() -> {
-            host.startListening();
-            widget = host.createView(a, id, m.getAppWidgetInfo(id));
-            FrameLayout f = new FrameLayout(a);
-            f.setPadding(0, 250, 0, 0);
-            f.addView(widget, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1100));
-            a.setContentView(f);
-        });
+        place(Widget.class, rows);
         waitFor("[Tofu, Mehl]");
         marked("Einkauf (2)");
         tap("Baumarkt (1)");
@@ -118,7 +100,48 @@ public class WidgetOnDeviceTest {
             String dump = b.toString("UTF-8");
             assertTrue("Wecker gestellt", dump.contains(Widget.TICK));
         }
-        host.deleteAppWidgetId(id);
+        host.deleteHost();
+    }
+
+    @Test
+    public void shiftWorksByTouch() throws Exception {
+        place(TodoWidget.class, "[{'k':'head','v':'todos','l':'todos','t':'To-dos'},"
+                + "{'k':'item','v':'todos','l':'todos','id':'1','t':'Altglas','s':'24.12.','w':true,'b':true},"
+                + "{'k':'item','v':'todos','l':'todos','id':'2','t':'Lampe','s':''}]");
+        waitFor("[Altglas, Schieben, Lampe]");
+        String all = "[Altglas, Schieben, " + String.join(", ", Shift.options(Toggle.today()).keySet()) + ", Lampe]";
+        tap("Schieben");
+        waitFor(all);
+        tap("Schieben");
+        waitFor("[Altglas, Schieben, Lampe]");
+        tap("Schieben");
+        waitFor(all);
+        tap("Morgen");
+        waitFor("[Altglas, Lampe]");
+        host.deleteHost();
+    }
+
+    private void place(Class<?> provider, String rows) throws Exception {
+        // Ohne Anmeldung greift der Test nie auf das Netz zu
+        Store.prefs(c).edit().clear().putString(Store.ROWS, new JSONArray(rows).toString()).commit();
+        try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand("appwidget grantbind --package " + c.getPackageName() + " --user 0");
+             FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
+            while (in.read() >= 0) { /* bis zum Ende warten */ }
+        }
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        host = new AppWidgetHost(c, 77);
+        host.deleteHost();
+        int id = host.allocateAppWidgetId();
+        assertTrue("binden", m.bindAppWidgetIdIfAllowed(id, new ComponentName(c, provider)));
+        Activity a = ins.startActivitySync(new Intent(c, ConnectActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        ins.runOnMainSync(() -> {
+            host.startListening();
+            widget = host.createView(a, id, m.getAppWidgetInfo(id));
+            FrameLayout f = new FrameLayout(a);
+            f.setPadding(0, 250, 0, 0);
+            f.addView(widget, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1100));
+            a.setContentView(f);
+        });
     }
 
     /** Genau dieser Tab ist markiert, und das bleibt so. */

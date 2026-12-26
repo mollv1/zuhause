@@ -45,11 +45,15 @@ final class Toggle {
         for (int i = 0; i < ops.length(); i++) {
             JSONObject op = ops.getJSONObject(i);
             JSONObject r = find(rows, "todos".equals(op.getString("c")) ? Widget.TODOS : Widget.SHOP, op.getString("id"));
+            if (op.has("due")) {
+                if (r != null) Shift.show(r, op.getString("due"));
+                continue;
+            }
             if (r != null) r.put("d", op.getBoolean("done")).put("a", op.getLong("at")).put("n", op.optString("n"));
         }
     }
 
-    private static JSONObject find(JSONArray rows, String view, String id) {
+    static JSONObject find(JSONArray rows, String view, String id) {
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
             if (r != null && "item".equals(r.optString("k")) && view.equals(r.optString("v")) && id.equals(r.optString("id"))) return r;
@@ -62,7 +66,7 @@ final class Toggle {
     }
 
     static void send(Api.Session s, JSONObject op) throws IOException, JSONException {
-        String name = Api.name(op.getString("c"), op.getString("id")), next = Api.name(op.getString("c"), op.getString("n"));
+        String name = Api.name(op.getString("c"), op.getString("id")), next = Api.name(op.getString("c"), op.optString("n", "-"));
         for (int attempt = 0; ; attempt++) {
             try {
                 Map<String, JSONObject> docs = Api.get(s, name, next);
@@ -83,6 +87,10 @@ final class Toggle {
     static JSONArray writes(JSONObject doc, boolean nextExists, JSONObject op, String uid, String today) throws JSONException {
         JSONArray w = new JSONArray();
         JSONObject f = doc.getJSONObject("fields");
+        if (op.has("due")) {
+            if (bool(f, "done") || op.getString("due").equals(text(f, "due"))) return w;
+            return w.put(update(op, doc, new JSONObject().put("due", str(op.getString("due"))), new JSONArray().put("due")));
+        }
         boolean done = op.getBoolean("done"), todo = "todos".equals(op.getString("c"));
         if (bool(f, "done") == done) return w;
 
@@ -98,10 +106,7 @@ final class Toggle {
             set.put("spawned", val(spawn));
             mask.put("spawned");
         }
-        w.put(new JSONObject()
-                .put("update", new JSONObject().put("name", Api.name(op.getString("c"), op.getString("id"))).put("fields", set))
-                .put("updateMask", new JSONObject().put("fieldPaths", mask))
-                .put("currentDocument", new JSONObject().put("updateTime", doc.getString("updateTime"))));
+        w.put(update(op, doc, set, mask));
         if (spawn) {
             JSONObject n = new JSONObject().put("id", str(op.getString("n"))).put("done", val(false)).put("ts", num(op.getLong("at")))
                     .put("shared", val(bool(f, "shared"))).put("due", str(nextDue(text(f, "due"), repeat, today)));
@@ -110,6 +115,14 @@ final class Toggle {
         }
         if (unspawn) w.put(new JSONObject().put("delete", next));
         return w;
+    }
+
+    /** Ändert nur die genannten Felder und nur, wenn seit dem Lesen niemand etwas geändert hat. */
+    private static JSONObject update(JSONObject op, JSONObject doc, JSONObject set, JSONArray mask) throws JSONException {
+        return new JSONObject()
+                .put("update", new JSONObject().put("name", Api.name(op.getString("c"), op.getString("id"))).put("fields", set))
+                .put("updateMask", new JSONObject().put("fieldPaths", mask))
+                .put("currentDocument", new JSONObject().put("updateTime", doc.getString("updateTime")));
     }
 
     static String nextDue(String due, String repeat, String today) {

@@ -69,7 +69,11 @@ public class Widget extends AppWidgetProvider {
             Store.prefs(c).edit().putString(Store.tab(i.getIntExtra("w", 0)), i.getStringExtra("l")).commit();
             redraw(c);
         } else if (TOGGLE.equals(i.getAction())) {
-            if (Toggle.tap(c, i.getStringExtra("v"), i.getStringExtra("id"))) {
+            if (i.hasExtra(Shift.EXTRA)) {
+                boolean moved = Shift.tap(c, i.getStringExtra("id"), i.getStringExtra(Shift.EXTRA));
+                redraw(c);
+                if (moved) RefreshJob.afterToggle(c);
+            } else if (Toggle.tap(c, i.getStringExtra("v"), i.getStringExtra("id"))) {
                 redraw(c);
                 RefreshJob.afterToggle(c);
             }

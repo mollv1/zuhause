@@ -7,5 +7,6 @@
     <string name="widget_todos">To-dos</string>
     <string name="connect_title">Widget verbinden</string>
     <string name="offline">offline</string>
+    <string name="shift">Schieben</string>
     <string name="undo">Rückgängig</string>
 </resources>
