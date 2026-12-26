@@ -173,9 +173,11 @@ h3{color:var(--mut)}
 #cal b{display:block;font-size:19px}
 #cal small{color:var(--mut);font-size:13px}
 #cal div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
-#cal span{padding:6px 0;border-radius:10px;font-size:15px;line-height:1.25;background:var(--acc2)}
-#cal span i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
-#cal span.we{font-weight:700}
+#t-list .days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.day{padding:6px 0;border:none;border-radius:10px;font-size:15px;font-weight:400;line-height:1.25;background:var(--acc2);color:var(--ink);box-shadow:none;min-width:0}
+.day i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
+.day.we{font-weight:700}
+#t-list .days .day{min-height:46px}
 #cal span.on{background:var(--acc);color:#fff}
 #cal span.on i{color:inherit}
 #cal span.no{visibility:hidden}
@@ -860,15 +862,18 @@ details.rcp li.it{padding:9px 2px}
     sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
-  /* Auswahl bei «Verschieben», ohne doppelte Tage. */
+  /* Antippen von «Verschieben» zeigt die nächsten fünf Tage, wie im Android-Widget */
   var shiftId=null;
-  function laterDays(now){
-    function plus(n){return ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+n))}
-    var w=now.getDay(),o=[['Morgen',plus(1)]];
-    if(w>0&&w<5)o.push(['Wochenende',plus(6-w)]);
-    if(w>0)o.push(['Nächste Woche',plus(8-w)]);
-    if(w===0||w===6)o.push(['Nächsten Sa.',plus(w?7:6)]);
-    return o;
+  function dayCell(d,tag,attrs){
+    var w=d.getDay();attrs.class=(attrs.class||'')+' day'+(w===0||w===6?' we':'');
+    return h(tag,attrs,h('i',null,d.toLocaleDateString('de-CH',{weekday:'short'}).replace('.','')),String(d.getDate()));
+  }
+  function nextDays(t){
+    var n=new Date(),box=h('div',{class:'days'});
+    for(var k=1;k<=5;k++)(function(d){
+      box.append(dayCell(d,'button',{type:'button','aria-label':d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'}),onclick:function(){moveTodo(t,ymd(d))}}));
+    })(new Date(n.getFullYear(),n.getMonth(),n.getDate()+k));
+    return box;
   }
   /* «Verschieben» halten und nach rechts ziehen blättert Tag für Tag durch den Kalender. Loslassen setzt das Datum,
      zurück auf heute bricht ab. Nur antippen öffnet die Auswahl. */
@@ -881,7 +886,7 @@ details.rcp li.it{padding:9px 2px}
     function draw(){
       if(!box){box=h('div',{id:'cal',role:'status'});document.body.append(box)}
       var d=day(n),cells=h('div',null);
-      for(var k=n-3;k<=n+3;k++){var c=day(k),w=c.getDay();cells.append(h('span',{class:(k<0?'no':'')+(k===n?' on':'')+(w===0||w===6?' we':'')},h('i',null,c.toLocaleDateString('de-CH',{weekday:'short'}).replace('.','')),String(c.getDate())))}
+      for(var k=n-3;k<=n+3;k++){cells.append(dayCell(day(k),'span',{class:(k<0?'no':'')+(k===n?' on':'')}))}
       box.replaceChildren(h('b',null,n===0?'Heute':d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'})),
         h('small',null,n===0?'Nach rechts ziehen':n===1?'morgen':'in '+n+' Tagen'),cells);
       var hh=box.offsetHeight;box.style.top=(row.top-hh-8>8?row.top-hh-8:Math.min(row.bottom+8,window.innerHeight-hh-8))+'px';
@@ -936,9 +941,7 @@ details.rcp li.it{padding:9px 2px}
         h('div',{class:'tx'},t.text,meta.length?m:null,
           t.due&&t.due<=today?h('div',{class:'chips',style:'margin-top:8px'},
             h('button',{class:'chip shift',type:'button','aria-expanded':String(shiftId===t.id),'aria-label':t.text+' verschieben',onpointerdown:function(e){startSlide(e,t)},onclick:function(){if(Date.now()-skipTap<600)return;shiftId=shiftId===t.id?null:t.id;renderTodos()}},shiftId===t.id?'Verschieben ▴':'Verschieben ›››')):null,
-          t.due&&t.due<=today&&shiftId===t.id?h('div',{class:'chips',style:'margin-top:8px'},laterDays(new Date()).map(function(o){
-            return h('button',{class:'chip',type:'button',style:'background:var(--acc);color:#fff',onclick:function(){moveTodo(t,o[1])}},o[0]);
-          })):null),
+          t.due&&t.due<=today&&shiftId===t.id?nextDays(t):null),
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'todos',id:t.id};renderTodos()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('todos',t.id)}},'✕'));
     }
