@@ -265,9 +265,18 @@ details.rcp li.it{padding:9px 2px}
 #st-btn{flex:none;color:var(--mut);background:var(--card)}
 #v-einkauf{padding-bottom:70px}
 #s-new{position:fixed;z-index:5;left:0;right:0;bottom:var(--addb,68px);max-width:640px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;border-width:1px 0 0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(14,26,74,.08)}
-#s-more{max-height:calc(var(--vvh,100vh) - 150px);overflow-y:auto;margin:0 -4px;padding:0 4px}
+#s-dim{position:fixed;inset:0;z-index:4;background:rgba(8,13,39,.5);touch-action:none;animation:dim .18s}
+#s-dim[hidden]{display:none}
+#s-head{display:none;align-items:center;justify-content:space-between;margin-bottom:4px}
+#s-new.open #s-head{display:flex}
+#s-x{width:44px;height:40px;margin-right:-6px;padding:0;font-size:20px}
+#s-new.open{padding:6px 12px calc(10px + env(safe-area-inset-bottom));animation:sheet .2s ease-out}
+@keyframes sheet{from{transform:translateY(60px)}}
+@keyframes dim{from{opacity:0}}
+#s-more{overscroll-behavior:contain;max-height:calc(var(--vvh,100vh) - 170px);overflow-y:auto;margin:0 -4px;padding:0 4px}
 body:has(#v-einkauf.on) nav{box-shadow:none}
 body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
+body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area-inset-top))}
 /* kompaktere Vorschläge */
 #s-chips,#s-sug{gap:4px}
 #s-chips .chip,#s-sug .chip{font-size:13.5px;padding:5px 11px}
@@ -286,7 +295,9 @@ body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
   </div>
   <div class="card" id="st-panel" hidden><div id="st-list"></div><p class="hint" id="st-none" style="margin:0">Noch kein Laden gespeichert.</p></div>
   <div class="pm" id="s-pm" hidden></div>
+  <div id="s-dim" hidden></div>
   <div class="card" id="s-new">
+    <div id="s-head"><b>Hinzufügen</b><button type="button" class="ghost" id="s-x" aria-label="Schliessen">✕</button></div>
     <div class="row">
       <input type="text" id="s-text" placeholder="Was fehlt?" autocomplete="off" enterkeyhint="done">
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
@@ -1193,11 +1204,22 @@ body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
   document.addEventListener('input',function(e){
     var box=e.target.closest&&e.target.closest('li.edit,#r-form,#bk-area');if(box){box.dataset.dirty='1';box.typedFor=editing}
   });
-  /* Menge, Notiz, Katalog und Vorschläge zeigen sich erst beim Hinzufügen. Getipptes bleibt offen. */
-  function openAdd(){$('#s-more').hidden=false}
+  /* Hinzufügen: ein Fenster von unten über der Liste. Beim Schliessen bleibt Getipptes stehen.
+     Der Eintrag im Verlauf sorgt dafür, dass die Zurück-Taste nur das Fenster schliesst. */
+  function openAdd(){
+    var b=$('#s-new');if(b.classList.contains('open'))return;
+    b.classList.add('open');b.setAttribute('role','dialog');b.setAttribute('aria-label','Artikel hinzufügen');
+    $('#s-more').hidden=$('#s-dim').hidden=false;
+    if(!(history.state&&history.state.add))history.pushState({add:1},'');
+    placeAdd();
+  }
   function closeAdd(){
-    if(['#s-text','#s-qty','#s-note','#s-unit'].some(function(q){return $(q).value.trim()}))return;
-    $('#s-more').hidden=true;$('#s-catbox').hidden=true;$('#s-cat-t').textContent='Katalog';
+    var b=$('#s-new');if(!b.classList.contains('open'))return;
+    b.classList.remove('open');b.removeAttribute('role');b.removeAttribute('aria-label');
+    if(b.contains(document.activeElement))document.activeElement.blur();
+    $('#s-more').hidden=$('#s-dim').hidden=$('#s-catbox').hidden=true;$('#s-cat-t').textContent='Katalog';
+    if(history.state&&history.state.add)history.back();
+    placeAdd();
   }
   function collapse(){
     shiftId=null;daysAt.id=null;tipId=null;openK={};showAll={s:false,t:false};
@@ -1247,29 +1269,36 @@ body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
   }catch(e){}
 
   /* ---------- Ereignisse ---------- */
-  $('#s-add').addEventListener('click',function(){var i=$('#s-text');if(i.value.trim()){addShop(i.value,parseNum($('#s-qty').value),$('#s-unit').value,$('#s-note').value.trim());i.value='';$('#s-note').value='';$('#s-qty').value='';$('#s-unit').value='';updateSug();if(document.activeElement!==i)closeAdd()}});
+  $('#s-add').addEventListener('mousedown',function(e){e.preventDefault()}); // Tastatur bleibt offen
+  $('#s-add').addEventListener('click',function(){
+    var i=$('#s-text'),v=i.value.trim(),open=$('#s-new').classList.contains('open');
+    if(v){
+      addShop(v,parseNum($('#s-qty').value),$('#s-unit').value,$('#s-note').value.trim());
+      ['#s-text','#s-qty','#s-unit','#s-note'].forEach(function(q){$(q).value=''});updateSug();
+      toast(v.replace(/[\s,;]+$/,'')+' ist auf der Liste');
+    }
+    if(open||!v)i.focus(); // bereit für den nächsten Artikel
+  });
   $('#s-text').addEventListener('input',function(){openAdd();updateSug()});
   $('#s-text').addEventListener('focus',openAdd);
   $('#s-text').addEventListener('click',openAdd);
-  /* Das Feld sitzt über der Navigation und beim Tippen direkt über der Tastatur */
-  var kbUp=false;
+  /* Das Feld sitzt über der Navigation, das Fenster ganz unten oder direkt über der Tastatur */
   function placeAdd(){
     var v=window.visualViewport,vh=v?v.height:innerHeight,kb=v?innerHeight-v.height-v.offsetTop:0,st=document.documentElement.style;
     var up=kb>80&&(!v||v.scale<1.05)&&$('#s-new').contains(document.activeElement);
-    if(kbUp&&!up&&document.activeElement===$('#s-text')){$('#s-text').blur();closeAdd()} // Tastatur zugeklappt
-    kbUp=up;
-    st.setProperty('--addb',(up?kb:$('nav').offsetHeight)+'px');st.setProperty('--vvh',vh+'px');
+    st.setProperty('--addb',(up?kb:$('#s-new').classList.contains('open')?0:$('nav').offsetHeight)+'px');st.setProperty('--vvh',vh+'px');
   }
   if(window.visualViewport)['resize','scroll'].forEach(function(n){visualViewport.addEventListener(n,placeAdd)});
   window.addEventListener('resize',placeAdd);
   ['focusin','focusout'].forEach(function(n){$('#s-new').addEventListener(n,function(){setTimeout(placeAdd,0)})});
   placeAdd();
-  /* Erst beim Klick schliessen, sonst rutscht die Liste unter dem Finger weg */
-  document.addEventListener('click',function(e){if(e.composedPath().indexOf($('#s-new'))<0)closeAdd()});
-  $('main').addEventListener('click',function(){}); // iPhone meldet Tippen neben Knöpfe sonst nicht
-  $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat-t').textContent=b.hidden?'Katalog':'Schliessen';buildCat()});
+  $('#s-dim').addEventListener('click',closeAdd);
+  $('#s-x').addEventListener('click',closeAdd);
+  $('#s-new').addEventListener('keydown',function(e){if(e.key==='Escape')closeAdd()});
+  window.addEventListener('popstate',function(){if(!(history.state&&history.state.add))closeAdd()});
+  $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat-t').textContent=b.hidden?'Katalog':'Zuklappen';buildCat()});
   $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
-  $('#s-note').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
+  ['#s-qty','#s-note'].forEach(function(q){$(q).addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()})});
   $('#s-clear').addEventListener('click',function(){
     S.shopping.filter(function(i){return i.done&&!i.archived&&inList('shopping',i)}).forEach(function(i){save('shopping',Object.assign({},i,{archived:true}))});
   });
