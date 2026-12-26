@@ -1308,7 +1308,8 @@ details.rcp li.it{padding:9px 2px}
     var box=$('#r-tip'),r=S.recipes.filter(function(x){return x.id===tipId})[0];
     $('#r-today').hidden=!S.recipes.length||!!r;box.hidden=!r;box.replaceChildren();if(!r)return;
     var s=stock(r),nm=function(l){return l.slice(0,5).map(function(i){return i.name}).join(', ')+(l.length>5?' und '+(l.length-5)+' mehr':'')};
-    box.append(h('p',{class:'hint',style:'margin:0'},'Wie wäre es heute mit'),h('b',{id:'r-tip-t',style:'font-size:19px;display:block;margin:2px 0 6px'},r.title));
+    box.append(h('div',{class:'row',style:'justify-content:space-between'},h('p',{class:'hint',style:'margin:0'},'Wie wäre es heute mit'),
+      h('button',{class:'ghost',type:'button','aria-label':'Vorschlag schliessen',style:'margin:-8px -8px -8px 0',onclick:function(){tipId=null;renderTip();$('#r-today').focus()}},'✕')),h('b',{id:'r-tip-t',style:'font-size:19px;display:block;margin:2px 0 6px'},r.title));
     if(s.have.length)box.append(h('p',{class:'hint',style:'margin:0'},'Kürzlich gekauft: '+nm(s.have)));
     box.append(h('p',{class:'hint',style:'margin:0 0 10px'},s.miss.length?'Fehlt vielleicht: '+nm(s.miss):'Alles gekauft oder schon auf der Liste.'));
     if(s.miss.length)box.append(h('button',{class:'pri',type:'button',style:'width:100%;margin-bottom:8px',onclick:function(){
