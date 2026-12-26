@@ -272,7 +272,9 @@ details.rcp li.it{padding:9px 2px}
 .st-pen{flex:none;width:50px;padding:0;font-size:20px}
 .st-ed{margin:6px 0 12px}
 .st-ed input{width:100%}
-.st-ed .ed{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.st-ed .ed{flex-wrap:nowrap;margin-top:8px}
+.st-ed .ed button{flex:1 1 auto;padding:10px 6px;white-space:nowrap}
+@media (max-width:350px){.st-ed .ed{gap:6px}.st-ed .ed button{font-size:14px;padding:10px 4px}}
 #v-einkauf{padding-bottom:70px}
 #s-new{position:fixed;z-index:5;left:0;right:0;bottom:var(--addb,68px);max-width:640px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;border-width:1px 0 0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(14,26,74,.08)}
 #s-dim{position:fixed;inset:0;z-index:4;background:rgba(8,13,39,.5);touch-action:none;animation:dim .18s}
@@ -1446,8 +1448,8 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
       renderStores();
     }
     inp.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')close()});
-    var del=h('button',{type:'button'},'Laden löschen');
-    arm(del,'Laden löschen','Wirklich löschen?',function(){stEdit='';remove('stores',x.id);renderStores()});
+    var del=h('button',{type:'button'},'Löschen');
+    arm(del,'Löschen','Wirklich?',function(){stEdit='';remove('stores',x.id);renderStores()});
     setTimeout(function(){inp.focus()},0);
     var ed=h('div',{class:'st-ed'},inp,
       h('div',{class:'ed'},h('button',{type:'button',class:'pri',onclick:ok},'Speichern'),h('button',{type:'button',onclick:close},'Abbrechen'),del));
