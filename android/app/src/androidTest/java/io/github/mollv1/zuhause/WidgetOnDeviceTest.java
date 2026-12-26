@@ -108,13 +108,13 @@ public class WidgetOnDeviceTest {
         place(TodoWidget.class, "[{'k':'head','v':'todos','l':'todos','t':'To-dos'},"
                 + "{'k':'item','v':'todos','l':'todos','id':'1','t':'Altglas','s':'24.12.','w':true,'b':true},"
                 + "{'k':'item','v':'todos','l':'todos','id':'2','t':'Lampe','s':''}]");
-        waitFor("[Altglas, Schieben, Lampe]");
-        String all = "[Altglas, Schieben, " + String.join(", ", Shift.options(Toggle.today()).keySet()) + ", Lampe]";
-        tap("Schieben");
+        waitFor("[Altglas, Verschieben, Lampe]");
+        String all = "[Altglas, Verschieben, " + String.join(", ", Shift.options(Toggle.today()).keySet()) + ", Lampe]";
+        tap("Verschieben");
         waitFor(all);
-        tap("Schieben");
-        waitFor("[Altglas, Schieben, Lampe]");
-        tap("Schieben");
+        tap("Verschieben");
+        waitFor("[Altglas, Verschieben, Lampe]");
+        tap("Verschieben");
         waitFor(all);
         tap("Morgen");
         waitFor("[Altglas, Lampe]");

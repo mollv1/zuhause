@@ -13,7 +13,7 @@ import java.util.Map;
 /** Baut aus den Einträgen die Zeilen des Widgets. Gleiche Regeln wie in der Web-App. */
 final class Rows {
     /**
-     * Zeile: {k: head|item, v: einkauf|todos, l: Liste, t: Text, s: Zusatz, w: überfällig, b: fällig, also mit «Schieben», id, d: abgehakt, a: wann, n: ID der Wiederholung}.
+     * Zeile: {k: head|item, v: einkauf|todos, l: Liste, t: Text, s: Zusatz, w: überfällig, b: fällig, also mit «Verschieben», id, d: abgehakt, a: wann, n: ID der Wiederholung}.
      * Jede Liste hat eine Kopfzeile, auch wenn sie leer ist. Daraus entstehen die Tabs.
      */
     static JSONArray build(JSONArray shopping, JSONArray todos, JSONArray lists, String uid, String today) throws JSONException {

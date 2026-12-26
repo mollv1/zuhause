@@ -860,7 +860,7 @@ details.rcp li.it{padding:9px 2px}
     sel.append(h('option',{value:'shared'},'Alle'));
     if(Array.prototype.some.call(sel.options,function(o){return o.value===v}))sel.value=v;
   }
-  /* Auswahl bei «Schieben», ohne doppelte Tage. Gleich wie Shift.options im Android-Widget. */
+  /* Auswahl bei «Verschieben», ohne doppelte Tage. Gleich wie Shift.options im Android-Widget. */
   var shiftId=null;
   function laterDays(now){
     function plus(n){return ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+n))}
@@ -870,7 +870,7 @@ details.rcp li.it{padding:9px 2px}
     if(w===0||w===6)o.push(['Nächsten Sa.',plus(w?7:6)]);
     return o;
   }
-  /* «Schieben» halten und nach rechts ziehen blättert Tag für Tag durch den Kalender. Loslassen setzt das Datum,
+  /* «Verschieben» halten und nach rechts ziehen blättert Tag für Tag durch den Kalender. Loslassen setzt das Datum,
      zurück auf heute bricht ab. Nur antippen öffnet die Auswahl. */
   var sliding=false,skipTap=0;
   function startSlide(e,t){
@@ -935,7 +935,7 @@ details.rcp li.it{padding:9px 2px}
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!t.done),'aria-label':t.text,onclick:function(){toggleTodo(t)}},'✓'),
         h('div',{class:'tx'},t.text,meta.length?m:null,
           t.due&&t.due<=today?h('div',{class:'chips',style:'margin-top:8px'},
-            h('button',{class:'chip shift',type:'button','aria-expanded':String(shiftId===t.id),'aria-label':t.text+' schieben',onpointerdown:function(e){startSlide(e,t)},onclick:function(){if(Date.now()-skipTap<600)return;shiftId=shiftId===t.id?null:t.id;renderTodos()}},shiftId===t.id?'Schieben ▴':'Schieben ›››')):null,
+            h('button',{class:'chip shift',type:'button','aria-expanded':String(shiftId===t.id),'aria-label':t.text+' verschieben',onpointerdown:function(e){startSlide(e,t)},onclick:function(){if(Date.now()-skipTap<600)return;shiftId=shiftId===t.id?null:t.id;renderTodos()}},shiftId===t.id?'Verschieben ▴':'Verschieben ›››')):null,
           t.due&&t.due<=today&&shiftId===t.id?h('div',{class:'chips',style:'margin-top:8px'},laterDays(new Date()).map(function(o){
             return h('button',{class:'chip',type:'button',style:'background:var(--acc);color:#fff',onclick:function(){moveTodo(t,o[1])}},o[0]);
           })):null),

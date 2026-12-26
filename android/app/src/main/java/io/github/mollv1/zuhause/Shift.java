@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** «Schieben» bei fälligen To-dos: Der Knopf klappt eine Auswahl auf, ein Tipp darauf setzt das neue Datum. */
+/** «Verschieben» bei fälligen To-dos: Der Knopf klappt eine Auswahl auf, ein Tipp darauf setzt das neue Datum. */
 final class Shift {
     /** Zusatz im Intent einer Zeile: OPEN oder die gewählte Beschriftung. */
     static final String EXTRA = "s", OPEN = "?";
