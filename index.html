@@ -166,7 +166,9 @@ h3{color:var(--mut)}
 .card:has(>ul#s-list),.card:has(>ul#t-list){background:none;border:none;box-shadow:none;padding:0;margin-top:4px}
 #s-list,#t-list{display:flex;flex-direction:column;gap:8px}
 #s-list li.it,#t-list li.it{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;gap:14px;box-shadow:var(--shadow);border-left:4px solid var(--gold)}
-#s-list li.it.drag{border-color:var(--acc);background:var(--acc2);position:relative;z-index:2}
+#s-list li.it.drag{border:1.5px dashed var(--mut);background:transparent;box-shadow:none;opacity:.45}
+#s-list li.it.drag>*{opacity:0}
+#s-list li.it.lift{position:fixed;z-index:50;margin:0;box-sizing:border-box;pointer-events:none;opacity:.72;border-color:var(--acc);box-shadow:0 14px 30px rgba(0,0,0,.28);transform:scale(1.03)}
 #s-list li.it.done,#t-list li.it.done{background:transparent;box-shadow:none;border-left-color:var(--line);opacity:.6}
 #s-list li.it.edit,#t-list li.it.edit{border-left-color:var(--acc)}
 li.cathdr{color:var(--goldink);font-size:11.5px;letter-spacing:.16em;padding:16px 6px 2px;display:flex;align-items:center;gap:10px}
@@ -693,21 +695,40 @@ details.rcp li.it{padding:9px 2px}
     if(dragging||e.button>0)return;
     e.preventDefault();
     var before=rowIds().join(),y=e.clientY,timer,pid=e.pointerId;
-    dragging=li;li.classList.add('drag');
+    /* Eine durchsichtige Kopie schwebt unter dem Finger, die Zeile selbst wird zur leeren Lücke. */
+    var ul=li.parentNode,r=li.getBoundingClientRect(),off=y-r.top,g=li.cloneNode(true),calm=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    g.removeAttribute('data-id');g.setAttribute('aria-hidden','true');g.classList.add('lift');
+    g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.width=r.width+'px';g.style.height=r.height+'px';
+    dragging=li;li.classList.add('drag');ul.append(g);
     /* Nur die Nachbarn wandern im DOM, die gezogene Zeile bleibt stehen. Sonst bricht die Berührung ab. */
     function place(){
-      var p=li.previousElementSibling,n=li.nextElementSibling,b;
-      while(p&&p.dataset.id&&(b=p.getBoundingClientRect(),y<b.top+b.height/2)){li.after(p);p=li.previousElementSibling}
-      while(n&&n.dataset.id&&(b=n.getBoundingClientRect(),y>b.top+b.height/2)){li.before(n);n=li.nextElementSibling}
+      var p=li.previousElementSibling,n=li.nextElementSibling;
+      g.style.top=(y-off)+'px';
+      while(p&&p.dataset.id&&y<mid(p)){swap(p,function(){li.after(p)});p=li.previousElementSibling}
+      while(n&&n.dataset.id&&y>mid(n)){swap(n,function(){li.before(n)});n=li.nextElementSibling}
+    }
+    /* Mitte ohne laufende Bewegung, sonst springt die Zeile hin und her */
+    function mid(x){return ul.getBoundingClientRect().top+x.offsetTop-ul.offsetTop+x.offsetHeight/2}
+    function swap(x,go){
+      var a=x.offsetTop;go();
+      if(!calm&&x.animate)x.animate([{transform:'translateY('+(a-x.offsetTop)+'px)'},{transform:'none'}],{duration:160,easing:'ease-out'});
     }
     function move(ev){if(ev.pointerId!==pid)return;y=ev.clientY;place()}
     function end(ev){
       if(ev.pointerId!==pid)return;
       clearInterval(timer);
       window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);
-      dragging=null;li.classList.remove('drag');
-      var ids=rowIds();
-      if(ev.type==='pointerup'&&ids.join()!==before)saveOrder(ids);else render();
+      function done(){
+        if(!g)return;
+        g.remove();g=null;dragging=null;li.classList.remove('drag');
+        var ids=rowIds();
+        if(ev.type==='pointerup'&&ids.join()!==before)saveOrder(ids);else render();
+      }
+      if(calm||!g.animate){done();return}
+      /* Kopie gleitet in die Lücke. Der Zeitgeber hilft, falls die Bewegung nicht zu Ende läuft. */
+      var from=g.getBoundingClientRect().top+g.getBoundingClientRect().height/2,to=li.getBoundingClientRect();
+      g.animate([{},{transform:'translateY('+(to.top+to.height/2-from)+'px) scale(1)',opacity:1}],{duration:140,easing:'ease-out',fill:'forwards'}).onfinish=done;
+      setTimeout(done,250);
     }
     timer=setInterval(function(){
       var d=y<90?-9:y>window.innerHeight-130?9:0;
