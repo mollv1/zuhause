@@ -27,7 +27,7 @@ final class Shift {
         o.put("Morgen", d.plusDays(1).toString());
         if (w < 5) o.put("Wochenende", d.plusDays(6 - w).toString());
         if (w < 7) o.put("Nächste Woche", d.plusDays(8 - w).toString());
-        if (w >= 6) o.put("Nächsten Samstag", d.with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.SATURDAY)).toString());
+        if (w >= 6) o.put("Nächsten Sa.", d.with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.SATURDAY)).toString());
         return o;
     }
 

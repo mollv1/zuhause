@@ -867,7 +867,7 @@ details.rcp li.it{padding:9px 2px}
     var w=now.getDay(),o=[['Morgen',plus(1)]];
     if(w>0&&w<5)o.push(['Wochenende',plus(6-w)]);
     if(w>0)o.push(['Nächste Woche',plus(8-w)]);
-    if(w===0||w===6)o.push(['Nächsten Samstag',plus(w?7:6)]);
+    if(w===0||w===6)o.push(['Nächsten Sa.',plus(w?7:6)]);
     return o;
   }
   /* «Schieben» halten und nach rechts ziehen blättert Tag für Tag durch den Kalender. Loslassen setzt das Datum,

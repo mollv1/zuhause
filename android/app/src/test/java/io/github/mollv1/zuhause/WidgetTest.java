@@ -67,8 +67,8 @@ public class WidgetTest {
     public void shiftOffersNoDayTwice() {
         assertEquals("{Morgen=2026-12-22, Wochenende=2026-12-26, Nächste Woche=2026-12-28}", Shift.options("2026-12-21").toString());
         assertEquals("{Morgen=2026-12-26, Nächste Woche=2026-12-28}", Shift.options("2026-12-25").toString());
-        assertEquals("{Morgen=2026-12-27, Nächste Woche=2026-12-28, Nächsten Samstag=2027-01-02}", Shift.options("2026-12-26").toString());
-        assertEquals("{Morgen=2026-12-28, Nächsten Samstag=2027-01-02}", Shift.options("2026-12-27").toString());
+        assertEquals("{Morgen=2026-12-27, Nächste Woche=2026-12-28, Nächsten Sa.=2027-01-02}", Shift.options("2026-12-26").toString());
+        assertEquals("{Morgen=2026-12-28, Nächsten Sa.=2027-01-02}", Shift.options("2026-12-27").toString());
     }
 
     @Test
