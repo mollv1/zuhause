@@ -92,14 +92,10 @@ public class WidgetOnDeviceTest {
         waitFor("[Mehl]");
         tap("Rückgängig");
         waitFor("[Tofu, Mehl]");
-        try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand("dumpsys alarm");
-             FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
-            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-            String dump = b.toString("UTF-8");
-            assertTrue("Wecker gestellt", dump.contains(Widget.TICK));
-        }
+        // Android ruft das neue Widget auf langsamen Emulatoren erst nach einer Weile zum ersten Mal auf
+        boolean alarm = false;
+        for (int i = 0; i < 60 && !(alarm = shell("dumpsys alarm").contains(Widget.TICK)); i++) SystemClock.sleep(1000);
+        assertTrue("Wecker gestellt", alarm);
         host.deleteHost();
     }
 
@@ -123,13 +119,20 @@ public class WidgetOnDeviceTest {
         host.deleteHost();
     }
 
+    private String shell(String command) throws Exception {
+        try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand(command);
+             FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            return b.toString("UTF-8");
+        }
+    }
+
     private void place(Class<?> provider, String rows) throws Exception {
         // Ohne Anmeldung greift der Test nie auf das Netz zu
         Store.prefs(c).edit().clear().putString(Store.ROWS, new JSONArray(rows).toString()).commit();
-        try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand("appwidget grantbind --package " + c.getPackageName() + " --user 0");
-             FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
-            while (in.read() >= 0) { /* bis zum Ende warten */ }
-        }
+        shell("appwidget grantbind --package " + c.getPackageName() + " --user 0");
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         host = new AppWidgetHost(c, 77);
         host.deleteHost();
