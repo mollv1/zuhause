@@ -241,8 +241,12 @@ details.rcp li.it{padding:9px 2px}
 .opts select,.opts input[type=date]{font-size:14px;padding:8px 8px;min-width:0}
 .opts input[type=date]{width:128px;flex:none}
 .opts select{flex:1 1 0}
-#s-note{flex:1;min-width:0;padding:8px 10px;font-size:14px}
-#s-qty{width:84px!important;padding:8px 10px;font-size:14px;flex:none}
+/* 16px, sonst zoomt das iPhone beim Antippen hinein */
+#s-qty,#s-unit,#s-note{font-size:16px;padding:8px 10px;height:42px}
+#s-qty{flex:none;width:76px}
+#s-unit{flex:none;width:98px}
+#s-note{flex:1;min-width:0}
+#s-more .opts{margin-top:10px}
 /* Einkauf: oben nur Tabs, hinzugefügt wird unten über der Navigation, damit die Liste Platz hat */
 #s-pills{padding:4px 2px}
 .topbar{display:flex;gap:8px;margin:4px 0 8px}
@@ -281,15 +285,14 @@ body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
     <div id="s-more" hidden>
-    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" autocomplete="off" style="width:96px;flex:none"><select id="s-unit" aria-label="Einheit"></select></div>
-    <div class="opts"><input type="text" id="s-note" maxlength="60" placeholder="Notiz (optional)" aria-label="Notiz" autocomplete="off" enterkeyhint="done"></div>
-    <button class="ghost" id="s-cat" style="margin-top:6px;padding-left:0;display:flex;gap:6px;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span id="s-cat-t">Katalog</span></button>
+    <button class="ghost" id="s-cat" style="padding-left:0;display:flex;gap:6px;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span id="s-cat-t">Katalog</span></button>
     <div id="s-catbox" hidden></div>
     <div class="chips" id="s-sug" hidden></div>
     <div id="s-rec">
       <div id="s-rec-h" hidden></div>
       <div class="chips" id="s-chips" style="margin-top:4px"></div>
     </div>
+    <div class="opts"><input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" aria-label="Menge" autocomplete="off"><select id="s-unit" aria-label="Einheit"></select><input type="text" id="s-note" maxlength="60" placeholder="Notiz" aria-label="Notiz" autocomplete="off" enterkeyhint="done"></div>
     </div>
   </div>
   <div class="card"><ul id="s-list"></ul></div>
