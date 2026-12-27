@@ -270,7 +270,8 @@ details.rcp li.it{padding:9px 2px}
 @media (max-width:380px){.topbar.busy svg{display:none}}
 @media (max-width:350px){.topbar.busy #st-go,.topbar.busy #st-btn{font-size:14px}}
 #st-ask{margin-bottom:12px}
-#st-ask .row{margin-top:8px}
+.st-top{display:flex;justify-content:space-between;align-items:center}
+#st-btn[hidden]{display:none}
 #st-add{flex:none}
 .st-row{display:flex;align-items:stretch;margin:6px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .st-row button{background:none;border:none;border-radius:0;color:inherit;min-height:46px}
@@ -279,7 +280,10 @@ details.rcp li.it{padding:9px 2px}
 .st-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left}
 .st-pick svg{flex:none}
 .st-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st-pen{flex:none;width:50px;padding:0;font-size:20px}
+.st-pen{flex:none;width:44px;min-height:44px;padding:0;font-size:20px;background:none;border:none;color:var(--mut)}
+.st-info{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.st-info span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-info em{font-style:normal;color:var(--mut);font-size:14px;white-space:nowrap}
 .st-ed{margin:6px 0 12px}
 .st-ed input{width:100%}
 .st-ed .ed{flex-wrap:nowrap;margin-top:8px}
@@ -313,11 +317,11 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
   <div class="pills" id="s-pills"></div>
   <div class="topbar">
     <button type="button" class="pri" id="st-go"><svg id="st-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="st-lbl">Jetzt einkaufen</span></button>
-    <button type="button" id="st-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9h16M9.500 20v-5h5v5"/></svg><span id="st-where">Läden</span></button>
+    <button type="button" id="st-btn" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9h16M9.500 20v-5h5v5"/></svg><span id="st-where"></span></button>
   </div>
   <div class="card" id="st-panel" hidden>
-    <div id="st-ask" hidden><b>Wo kaufst du ein?</b><div class="row"><input type="text" id="st-new" maxlength="40" placeholder="Neuer Laden" aria-label="Name des neuen Ladens"><button type="button" class="pri" id="st-add">Starten</button></div></div>
-    <div id="st-list"></div><p class="hint" id="st-none" style="margin:0">Noch kein Laden gespeichert.</p></div>
+    <div id="st-ask"><div class="st-top"><b>Wo kaufst du ein?</b><button type="button" class="ghost" id="st-no">Abbrechen</button></div><div class="row"><input type="text" id="st-new" maxlength="40" placeholder="Neuer Laden" aria-label="Name des neuen Ladens"><button type="button" class="pri" id="st-add">Starten</button></div></div>
+    <div id="st-list"></div></div>
   <div class="pm" id="s-pm" hidden></div>
   <div id="s-dim" hidden></div>
   <div class="card" id="s-new">
@@ -1185,9 +1189,24 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     fill();card.append(q,box,h('p',{class:'hint',style:'margin-bottom:0'},'Antippen zeigt alle Daten.'));
     return card;
   }
+  /* Ein Einkauf ist ein Tag, an dem in diesem Laden etwas abgehakt wurde. */
+  function storesCard(s0){
+    var days={},card=h('div',{class:'card'},h('h3',null,'Läden'));
+    S.shopping.forEach(function(i){if(i.store&&i.doneAt&&i.doneAt>=s0)(days[i.store]=days[i.store]||{})[new Date(i.doneAt).toDateString()]=1});
+    function n(x){return Object.keys(days[x.id]||{}).length}
+    S.stores.slice().sort(function(p,q){return n(q)-n(p)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
+      if(x.id===stEdit){card.append(editorStore(x));return}
+      card.append(h('div',{class:'st-info'},h('span',null,x.name),h('em',null,n(x)+(n(x)===1?' Einkauf':' Einkäufe')),
+        h('button',{type:'button',class:'st-pen','aria-label':x.name+' bearbeiten',onclick:function(){if(document.activeElement)document.activeElement.blur();stEdit=x.id;renderStats()}},'✎')));
+    });
+    card.append(h('p',{class:'hint',style:'margin-bottom:0'},S.stores.length?'Zählt Tage, an denen dort etwas abgehakt wurde.':'Noch kein Laden gespeichert.'));
+    return card;
+  }
   function renderStats(){
     var box=$('#st-body');
     if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+    if(stEdit&&!storeById(stEdit))stEdit='';
+    var se=box.querySelector('.st-ed');if(se&&se.editFor===stEdit&&dirty(se))return; // Getipptes nicht verlieren
     box.replaceChildren();
     var s0=since();
     document.querySelectorAll('#st-seg button').forEach(function(b){b.classList.toggle('on',+b.dataset.r===range)});
@@ -1196,7 +1215,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     var bought=S.shopping.filter(function(i){return i.doneAt&&i.doneAt>=s0});
     var cs=h('div',{class:'card'},h('h3',null,'Einkauf'));
     cs.append(h('div',{class:'tiles'},tile(bought.length,'Artikel gekauft'),tile(top(bought.map(function(i){return i.text}),999).length,'verschiedene Artikel')));
-    box.append(cs,freqCard('Wie oft gekauft',bought.map(function(i){return {t:i.text,at:i.doneAt}}),'s'));
+    box.append(cs,storesCard(s0),freqCard('Wie oft gekauft',bought.map(function(i){return {t:i.text,at:i.doneAt}}),'s'));
 
     /* To-dos */
     var doneT=S.todos.filter(function(t){return t.done&&(t.doneAt||t.ts)>=s0});
@@ -1265,7 +1284,9 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
       editing=null;
     }
     panel.shopping=panel.todos=null;buildPanel('shopping');buildPanel('todos');
-    if(!dirty(document.querySelector('.st-ed'))&&!(ask&&ask.typed)){stEdit='';ask=null;$('#st-panel').hidden=true}
+    var se=document.querySelector('.st-ed');
+    if(!dirty(se)){if(se&&se.contains(document.activeElement))document.activeElement.blur();stEdit=''}
+    if(!(ask&&ask.typed))ask=null;
     closeAdd();
     if(!$('#r-form').hidden&&!dirty($('#r-form')))closeForm();
     if(!dirty($('#bk-area')))$('#bk-area').replaceChildren();
@@ -1350,7 +1371,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
   $('#t-add').addEventListener('click',addTodo);
   $('#t-due-x').addEventListener('click',function(){$('#t-due').value=''});
   $('#t-text').addEventListener('keydown',function(e){if(e.key==='Enter')addTodo()});
-  document.querySelectorAll('#st-seg button').forEach(function(b){b.addEventListener('click',function(){range=+b.dataset.r;renderStats()})});
+  document.querySelectorAll('#st-seg button').forEach(function(b){b.addEventListener('click',function(){range=+b.dataset.r;stEdit='';renderStats()})});
   $('#rem').addEventListener('click',function(){location.hash='#todos'});
 
   /* ---------- Läden und Standort ---------- */
@@ -1395,8 +1416,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
   }
   function beginAt(x){
     ask=null;locating=0;SS.cur=x.id;SS.last=x.id;SS.act=Date.now();saveSS();
-    $('#st-panel').hidden=true;
-    toast('Einkauf bei '+x.name+' gestartet');tellShopping(x.name);renderStores();renderShop();
+    toast('Einkauf bei '+x.name);tellShopping(x.name);renderStores();renderShop();
   }
   /* Startet beim gespeicherten Laden in der Nähe. Ist keiner da oder fehlt der Standort, fragt die App nach. */
   function startShopping(){
@@ -1411,10 +1431,13 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     },function(){if(locating===run)askStore(null)});
   }
   function askStore(c){
-    locating=0;stEdit='';ask={pos:c,typed:false};$('#st-new').value='';
-    $('#st-panel').hidden=false;renderStores();
+    locating=0;ask={pos:c,typed:false};$('#st-new').value='';
+    renderStores();
     return ask;
   }
+  function closeAsk(){ask=null;renderStores()}
+  /* Während des Einkaufs den Laden wechseln. Der Standort wird nur für einen neuen Laden gebraucht. */
+  function switchStore(){var q=askStore(null);getPos(function(c){q.pos=c})}
   function addStore(){
     var n=$('#st-new').value.trim().slice(0,40);if(!n||!ask){$('#st-new').focus();return}
     var x=S.stores.find(function(s){return s.name.toLowerCase()===n.toLowerCase()});
@@ -1435,44 +1458,39 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
       await ghStart(ghTok);
     }catch(e){SS.told=old||0;saveSS()}
   }
-  function endShopping(){SS.cur='';saveSS();toast('Einkauf beendet');renderStores();renderShop()}
+  function endShopping(){SS.cur='';ask=null;saveSS();toast('Einkauf beendet');renderStores();renderShop()}
   function renderStores(){
     var lbl=$('#st-lbl');if(!lbl)return;
     var a=activeStore(),x=a&&storeById(a);
     lbl.textContent=x?'Einkauf beenden':locating?'Laden wird gesucht …':'Jetzt einkaufen';
-    $('#st-where').textContent=x?'Einkauf bei '+x.name:'Läden';
-    $('#st-go').disabled=!x&&!!locating;$('#st-go').parentNode.classList.toggle('busy',!!x);$('#st-ask').hidden=!ask;
+    $('#st-where').textContent=x?'Einkauf bei '+x.name:'';$('#st-btn').hidden=!x;$('#st-add').textContent=x?'Wechseln':'Starten';
+    $('#st-go').disabled=!x&&!!locating;$('#st-go').parentNode.classList.toggle('busy',!!x);$('#st-panel').hidden=!ask;
     $('#st-ic').innerHTML=x?'<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16 9.500"/>':'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
     var box=$('#st-list');
-    if(stEdit&&!storeById(stEdit))stEdit='';
-    if(stEdit&&box.querySelector('.st-ed')&&box.querySelector('.st-ed').editFor===stEdit)return; // Getipptes nicht durch Neuzeichnen verlieren
-    box.replaceChildren();$('#st-none').hidden=S.stores.length>0||!!ask;
+    box.replaceChildren();
     S.stores.slice().sort(function(p,q){return String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
-      if(x.id===stEdit){box.append(editorStore(x));return}
       var on=x.id===activeStore();
       var pick=h('button',{type:'button',class:'st-pick','aria-pressed':String(on),'aria-label':on?x.name+': hier wird eingekauft':'Hier einkaufen: '+x.name});
       pick.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(on?'<path d="m5 12.500 4.500 4.500L19 7.500"/>':'<path d="M3 4h2.200l2.300 11h10.300L20 7.500H6.300"/><circle cx="9.500" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>')+'</svg>';
       pick.append(h('span',{},x.name));
       pick.addEventListener('click',function(){
-        if(on){$('#st-panel').hidden=true;return}
+        if(on){closeAsk();return}
         pickStore(x);
       });
-      box.append(h('div',{class:'st-row'+(on?' on':'')},pick,
-        h('button',{type:'button',class:'st-pen','aria-label':x.name+' bearbeiten',onclick:function(){stEdit=x.id;renderStores()}},'✎')));
+      box.append(h('div',{class:'st-row'+(on?' on':'')},pick));
     });
   }
   function editorStore(x){
     var inp=h('input',{type:'text',maxlength:'40','aria-label':'Name des Ladens'});inp.value=x.name;
-    function close(){stEdit='';renderStores()}
+    function close(){inp.blur();stEdit='';renderStats()} // ohne Fokus, sonst zeichnet renderStats nicht neu
     function ok(){
       var n=inp.value.trim(),c=storeById(x.id);if(!n)return;
-      stEdit='';
       if(c&&n!==c.name)save('stores',Object.assign({},c,{name:n}));
-      renderStores();
+      close();
     }
     inp.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')close()});
     var del=h('button',{type:'button'},'Löschen');
-    arm(del,'Löschen','Wirklich?',function(){stEdit='';remove('stores',x.id);renderStores()});
+    arm(del,'Löschen','Wirklich?',function(){close();remove('stores',x.id)});
     setTimeout(function(){inp.focus()},0);
     var ed=h('div',{class:'st-ed'},inp,
       h('div',{class:'ed'},h('button',{type:'button',class:'pri',onclick:ok},'Speichern'),h('button',{type:'button',onclick:close},'Abbrechen'),del));
@@ -1480,7 +1498,8 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     return ed;
   }
   function buildStores(){
-    $('#st-btn').addEventListener('click',function(){var p=$('#st-panel');p.hidden=!p.hidden;if(p.hidden&&(stEdit||ask)){stEdit='';ask=null;renderStores()}});
+    $('#st-btn').addEventListener('click',function(){if(ask)closeAsk();else switchStore()});
+    $('#st-no').addEventListener('click',closeAsk);
     $('#st-add').addEventListener('click',addStore);
     $('#st-new').addEventListener('input',function(){if(ask)ask.typed=true});
     $('#st-new').addEventListener('keydown',function(e){if(e.key==='Enter')addStore()});
