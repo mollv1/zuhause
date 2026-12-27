@@ -225,6 +225,7 @@ details.rcp>summary::after{content:"›";float:right;color:var(--gold);font-size
 details.rcp[open]>summary::after{transform:rotate(90deg)}
 details.rcp[open]>summary{border-bottom:1px solid var(--line)}
 details.rcp>:not(summary){margin-left:14px;margin-right:14px}
+details.rcp>button.pri{width:calc(100% - 28px)!important}
 details.rcp>:last-child{margin-bottom:14px}
 details.rcp li.it{padding:9px 2px}
 #auth{background:var(--hdr)}
@@ -254,7 +255,7 @@ details.rcp li.it{padding:9px 2px}
 #s-sug[hidden]{display:none}
 #s-sug::-webkit-scrollbar,#s-chips::-webkit-scrollbar{display:none}
 #s-sug .chip,#s-chips .chip{flex:none;white-space:nowrap}
-/* Einkauf: oben nur Tabs, hinzugefügt wird unten über der Navigation, damit die Liste Platz hat */
+/* Einkauf, To-dos und Rezepte: hinzugefügt wird unten über der Navigation, damit die Liste Platz hat */
 #s-pills{padding:4px 2px}
 .topbar{display:flex;gap:8px;margin:4px 0 8px}
 #st-go,#st-btn{height:38px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
@@ -288,20 +289,30 @@ details.rcp li.it{padding:9px 2px}
 .st-ed .ed{flex-wrap:nowrap;margin-top:8px}
 .st-ed .ed button{flex:1 1 auto;padding:10px 6px;white-space:nowrap}
 @media (max-width:350px){.st-ed .ed{gap:6px}.st-ed .ed button{font-size:14px;padding:10px 4px}}
-#v-einkauf{padding-bottom:70px}
-#s-new{position:fixed;z-index:5;left:0;right:0;bottom:var(--addb,68px);max-width:640px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;border-width:1px 0 0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(14,26,74,.08)}
-#s-dim{position:fixed;inset:0;z-index:4;background:rgba(8,13,39,.5);touch-action:none;animation:dim .18s}
-#s-dim[hidden]{display:none}
-#s-head{display:none;align-items:center;justify-content:space-between;margin-bottom:4px}
-#s-new.open #s-head{display:flex}
-#s-x{width:44px;height:40px;margin-right:-6px;padding:0;font-size:20px}
-#s-new.open{padding:6px 12px calc(10px + env(safe-area-inset-bottom));animation:sheet .2s ease-out}
+#v-einkauf,#v-todos,#v-rezepte{padding-bottom:70px}
+.sheet{position:fixed;z-index:5;left:0;right:0;bottom:var(--addb,68px);max-width:640px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;border-width:1px 0 0;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(14,26,74,.08)}
+#dim{position:fixed;inset:0;z-index:4;background:rgba(8,13,39,.5);touch-action:none;animation:dim .18s}
+#dim[hidden]{display:none}
+.sheet-head{display:none;align-items:center;justify-content:space-between;margin-bottom:4px}
+.sheet.open .sheet-head{display:flex}
+.sheet-x{width:44px;height:40px;margin-right:-6px;padding:0;font-size:20px}
+.sheet.open{padding:6px 12px calc(10px + env(safe-area-inset-bottom));animation:sheet .2s ease-out}
 @keyframes sheet{from{transform:translateY(60px)}}
 @keyframes dim{from{opacity:0}}
-#s-more{overscroll-behavior:contain;max-height:calc(var(--vvh,100vh) - 170px);overflow-y:auto;margin:0 -4px;padding:0 4px}
-body:has(#v-einkauf.on) nav{box-shadow:none}
-body:has(#v-einkauf.on) #toast{bottom:calc(var(--addb,68px) + 78px)}
-body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area-inset-top))}
+.sheet-more{overscroll-behavior:contain;max-height:calc(var(--vvh,100vh) - 170px);overflow-y:auto;margin:0 -4px;padding:0 4px}
+body:has(section.on .sheet) nav{box-shadow:none}
+body:has(section.on .sheet) #toast{bottom:calc(var(--addb,68px) + 78px)}
+body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area-inset-top))}
+#t-text{font-size:16px;height:46px;padding:0 10px}
+#t-new .opts select,#t-new .opts input{font-size:16px;height:44px}
+#t-new .opts input[type=date]{flex:1 1 0;width:auto}
+#t-new .opts>.sel{flex:1 1 0}
+#r-new{width:100%;height:46px;padding:0}
+.sheet.open #r-new{display:none}
+#r-form .sheet-more{max-height:calc(var(--vvh,100vh) - 150px)}
+#r-form input,#r-form textarea{display:block;width:100%;margin:8px 0 0;font-family:inherit;font-size:16px;line-height:1.4}
+#r-form input:first-child{margin-top:3px}
+#r-form textarea{margin-bottom:3px}
 /* kompaktere Vorschläge */
 #s-chips,#s-sug{gap:4px}
 #s-chips .chip,#s-sug .chip{font-size:13.5px;padding:5px 11px}
@@ -311,6 +322,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
 <header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="#e3bd55" stroke-width="2"/><circle cx="20" cy="20" r="14.5" fill="none" stroke="#e3bd55" stroke-width=".8" opacity=".7"/><text x="20" y="27.5" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="21" fill="#f0d78a">M</text></svg><div><h1>Mollet</h1><small>Zuhause</small></div></div><div class="hr"><span id="sync">Verbinde …</span><a id="gear" href="#einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg></a></div></header>
 <main>
 <div id="rem" role="status"></div>
+<div id="dim" hidden></div>
 
 <section id="v-einkauf">
   <div class="pills" id="s-pills"></div>
@@ -323,16 +335,15 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     <div id="st-ask"><div class="st-top"><b id="st-q">Wo kaufst du ein?</b><button type="button" class="ghost" id="st-no">Abbrechen</button></div><form class="row" id="st-form"><input type="text" id="st-new" enterkeyhint="go" autocomplete="off" maxlength="40" placeholder="Neuer Laden" aria-label="Name des neuen Ladens"></form></div>
     <div id="st-list"></div></div>
   <div class="pm" id="s-pm" hidden></div>
-  <div id="s-dim" hidden></div>
-  <div class="card" id="s-new">
-    <div id="s-head"><b>Hinzufügen</b><button type="button" class="ghost" id="s-x" aria-label="Schliessen">✕</button></div>
+  <div class="card sheet" id="s-new" data-label="Artikel hinzufügen">
+    <div class="sheet-head"><b>Hinzufügen</b><button type="button" class="ghost sheet-x" aria-label="Schliessen">✕</button></div>
     <div class="row">
       <input type="text" id="s-text" placeholder="Was fehlt?" autocomplete="off" enterkeyhint="done">
       <input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" aria-label="Menge" autocomplete="off" enterkeyhint="done">
       <select id="s-unit" aria-label="Einheit"></select>
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
     </div>
-    <div id="s-more" hidden>
+    <div class="sheet-more" hidden>
     <div class="addline">
       <button class="ghost" id="s-cat" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span id="s-cat-t">Katalog</span></button>
       <div class="chips" id="s-sug" hidden></div>
@@ -352,11 +363,13 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
 <section id="v-todos">
   <div class="pills" id="t-pills"></div>
   <div class="pm" id="t-pm" hidden></div>
-  <div class="card">
+  <div class="card sheet" id="t-new" data-label="To-do hinzufügen">
+    <div class="sheet-head"><b>Hinzufügen</b><button type="button" class="ghost sheet-x" aria-label="Schliessen">✕</button></div>
     <div class="row">
       <input type="text" id="t-text" placeholder="Neues To-do" autocomplete="off" enterkeyhint="done">
       <button class="pri" id="t-add" aria-label="Hinzufügen">+</button>
     </div>
+    <div class="sheet-more" hidden>
     <div class="opts">
       <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg><select id="t-for" aria-label="Für"><option value="me">Für mich</option><option value="shared">Alle</option></select></span>
       <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 4 2.5 4H6"/></svg><select id="t-prio" aria-label="Wichtigkeit"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></span>
@@ -364,6 +377,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     <div class="opts">
       <input type="date" id="t-due" aria-label="Fällig"><button type="button" class="ghost" id="t-due-x" aria-label="Datum entfernen">✕</button>
       <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1"/></svg><select id="t-rep" aria-label="Wiederholen"><option value="">Einmalig</option><option value="d">Täglich</option><option value="w">Wöchentlich</option><option value="m">Monatlich</option></select></span>
+    </div>
     </div>
   </div>
   <div class="seg" id="t-seg"></div>
@@ -378,15 +392,19 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
 <section id="v-rezepte">
   <button id="r-today" type="button" style="width:100%;margin:10px 0 0" hidden>Was koche ich heute?</button>
   <div class="card" id="r-tip" hidden></div>
-  <div class="card" id="r-form" hidden>
-    <b id="rf-head">Eigenes Rezept</b>
-    <input type="text" id="rf-title" maxlength="80" placeholder="Name des Rezepts" autocomplete="off" aria-label="Name" style="margin-top:8px">
-    <input type="text" id="rf-serv" inputmode="numeric" maxlength="2" placeholder="Portionen" autocomplete="off" aria-label="Portionen" style="margin-top:8px">
-    <textarea id="rf-ing" rows="6" placeholder="Zutaten, eine pro Zeile" aria-label="Zutaten" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
-    <textarea id="rf-steps" rows="5" placeholder="Zubereitung, ein Schritt pro Zeile (optional)" aria-label="Zubereitung" style="margin-top:8px;font:15px/1.4 inherit;font-family:inherit"></textarea>
-    <div class="row" style="margin-top:8px"><button id="rf-save" class="pri">Speichern</button><button id="rf-cancel" class="ghost" type="button">Abbrechen</button></div>
+  <div class="card sheet" id="r-box" data-label="Rezept">
+    <button id="r-new" class="pri" type="button">+ Rezept hinzufügen</button>
+    <div id="r-form" hidden>
+      <div class="sheet-head"><b id="rf-head">Neues Rezept</b><button type="button" class="ghost sheet-x" aria-label="Schliessen">✕</button></div>
+      <div class="sheet-more">
+        <input type="text" id="rf-title" maxlength="80" placeholder="Name des Rezepts" autocomplete="off" aria-label="Name">
+        <input type="text" id="rf-serv" inputmode="numeric" maxlength="2" placeholder="Portionen" autocomplete="off" aria-label="Portionen">
+        <textarea id="rf-ing" rows="6" placeholder="Zutaten, eine pro Zeile" aria-label="Zutaten"></textarea>
+        <textarea id="rf-steps" rows="5" placeholder="Zubereitung, ein Schritt pro Zeile (optional)" aria-label="Zubereitung"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="rf-save" class="pri" type="button">Speichern</button><button id="rf-cancel" class="ghost" type="button">Abbrechen</button></div>
+    </div>
   </div>
-  <button id="r-new" class="pri" type="button" style="width:100%;margin:10px 0 2px">+ Rezept hinzufügen</button>
   <div class="card" id="r-tools" hidden>
     <input type="search" id="r-q" placeholder="Nach Zutaten filtern" autocomplete="off" aria-label="Nach Zutaten filtern">
     <p class="hint" style="margin:6px 0 0">Mehrere mit Komma trennen.</p>
@@ -1262,18 +1280,19 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
   });
   /* Hinzufügen: ein Fenster von unten über der Liste. Beim Schliessen bleibt Getipptes stehen.
      Der Eintrag im Verlauf sorgt dafür, dass die Zurück-Taste nur das Fenster schliesst. */
-  function openAdd(){
-    var b=$('#s-new');if(b.classList.contains('open'))return;
-    b.classList.add('open');b.setAttribute('role','dialog');b.setAttribute('aria-label','Artikel hinzufügen');
-    $('#s-more').hidden=$('#s-dim').hidden=false;
+  function openAdd(b){
+    if(b.classList.contains('open'))return;
+    b.classList.add('open');b.setAttribute('role','dialog');b.setAttribute('aria-label',b.dataset.label);
+    b.querySelector(b.id==='r-box'?'#r-form':'.sheet-more').hidden=$('#dim').hidden=false;
     if(!(history.state&&history.state.add))history.pushState({add:1},'');
     placeAdd();
   }
   function closeAdd(){
-    var b=$('#s-new');if(!b.classList.contains('open'))return;
+    var b=$('.sheet.open');if(!b)return;
+    if(b.id==='r-box')keepDraft();
     b.classList.remove('open');b.removeAttribute('role');b.removeAttribute('aria-label');
     if(b.contains(document.activeElement))document.activeElement.blur();
-    $('#s-more').hidden=$('#s-dim').hidden=$('#s-catbox').hidden=true;$('#s-cat-t').textContent='Katalog';
+    b.querySelector(b.id==='r-box'?'#r-form':'.sheet-more').hidden=$('#dim').hidden=$('#s-catbox').hidden=true;$('#s-cat-t').textContent='Katalog';
     if(history.state&&history.state.add)history.back();
     placeAdd();
   }
@@ -1288,7 +1307,6 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     if(!dirty(se)){if(se&&se.contains(document.activeElement))document.activeElement.blur();stEdit=''}
     if(!(ask&&ask.typed))ask=null;
     closeAdd();
-    if(!$('#r-form').hidden&&!dirty($('#r-form')))closeForm();
     if(!dirty($('#bk-area')))$('#bk-area').replaceChildren();
     document.querySelectorAll('#r-list details[open]').forEach(function(d){d.open=false});
     render();
@@ -1338,27 +1356,29 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     }
     if(open||!v)i.focus(); // bereit für den nächsten Artikel
   });
-  $('#s-text').addEventListener('input',function(){openAdd();updateSug()});
-  $('#s-text').addEventListener('focus',openAdd);
-  $('#s-text').addEventListener('click',openAdd);
+  $('#s-text').addEventListener('input',function(){openAdd($('#s-new'));updateSug()});
+  [['#s-text','#s-new'],['#s-qty','#s-new'],['#t-text','#t-new']].forEach(function(p){
+    ['focus','click','input'].forEach(function(n){$(p[0]).addEventListener(n,function(){openAdd($(p[1]))})});
+  });
   /* Das Feld sitzt über der Navigation, das Fenster ganz unten oder direkt über der Tastatur */
   function placeAdd(){
     var v=window.visualViewport,vh=v?v.height:innerHeight,kb=v?innerHeight-v.height-v.offsetTop:0,st=document.documentElement.style;
-    var up=kb>80&&(!v||v.scale<1.05)&&$('#s-new').contains(document.activeElement);
-    st.setProperty('--addb',(up?kb:$('#s-new').classList.contains('open')?0:$('nav').offsetHeight)+'px');st.setProperty('--vvh',vh+'px');
+    var b=$('.sheet.open'),up=kb>80&&(!v||v.scale<1.05)&&b&&b.contains(document.activeElement);
+    st.setProperty('--addb',(up?kb:b?0:$('nav').offsetHeight)+'px');st.setProperty('--vvh',vh+'px');
   }
   if(window.visualViewport)['resize','scroll'].forEach(function(n){visualViewport.addEventListener(n,placeAdd)});
   window.addEventListener('resize',placeAdd);
-  ['focusin','focusout'].forEach(function(n){$('#s-new').addEventListener(n,function(){setTimeout(placeAdd,0)})});
+  document.querySelectorAll('.sheet').forEach(function(b){
+    ['focusin','focusout'].forEach(function(n){b.addEventListener(n,function(){setTimeout(placeAdd,0)})});
+    b.querySelector('.sheet-x').addEventListener('click',closeAdd);
+    b.addEventListener('keydown',function(e){if(e.key==='Escape')closeAdd()});
+  });
   placeAdd();
-  $('#s-dim').addEventListener('click',closeAdd);
-  $('#s-x').addEventListener('click',closeAdd);
-  $('#s-new').addEventListener('keydown',function(e){if(e.key==='Escape')closeAdd()});
+  $('#dim').addEventListener('click',closeAdd);
   window.addEventListener('popstate',function(){if(!(history.state&&history.state.add))closeAdd()});
   $('#s-cat').addEventListener('click',function(){var b=$('#s-catbox');b.hidden=!b.hidden;$('#s-cat-t').textContent=b.hidden?'Katalog':'Zuklappen';buildCat()});
   $('#s-text').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
   $('#s-qty').addEventListener('keydown',function(e){if(e.key==='Enter')$('#s-add').click()});
-  $('#s-qty').addEventListener('focus',openAdd);
   $('#s-clear').addEventListener('click',function(){
     S.shopping.filter(function(i){return i.done&&!i.archived&&inList('shopping',i)}).forEach(function(i){save('shopping',Object.assign({},i,{archived:true}))});
   });
@@ -1366,9 +1386,13 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     var i=$('#t-text'),v=i.value.trim();if(!v)return;
     var f=$('#t-for').value,owner=(f==='me'||f==='shared')?me:f;
     saveTodo({id:uid(),by:me,text:v,done:false,owner:owner,shared:f==='shared',prio:+$('#t-prio').value,ts:Date.now(),list:curList('todos').id,due:$('#t-due').value||null,repeat:$('#t-rep').value||null},true);
-    i.value='';
+    i.value='';toast('To-do hinzugefügt');
   }
-  $('#t-add').addEventListener('click',addTodo);
+  $('#t-add').addEventListener('mousedown',function(e){e.preventDefault()}); // Tastatur bleibt offen
+  $('#t-add').addEventListener('click',function(){
+    var v=$('#t-text').value.trim(),open=$('#t-new').classList.contains('open');
+    addTodo();if(open||!v)$('#t-text').focus();
+  });
   $('#t-due-x').addEventListener('click',function(){$('#t-due').value=''});
   $('#t-text').addEventListener('keydown',function(e){if(e.key==='Enter')addTodo()});
   document.querySelectorAll('#st-seg button').forEach(function(b){b.addEventListener('click',function(){range=+b.dataset.r;stEdit='';renderStats()})});
@@ -1707,18 +1731,21 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     if(i>0&&line.slice(i+1).trim())return {name:line.slice(0,i).trim().slice(0,60),amount:line.slice(i+1).trim().slice(0,40)};
     return {name:line.slice(0,60),amount:''};
   }
-  var editId=null;
+  /* Nur geschlossen (Kreuz, Zurück, daneben getippt) bleibt Angefangenes als Entwurf, «Abbrechen» verwirft es. */
+  var editId=null,drafts={},RF=['#rf-title','#rf-serv','#rf-ing','#rf-steps'];
   function openForm(r){
     editId=r?r.id:null;
-    $('#rf-head').textContent=r?'Rezept bearbeiten':'Eigenes Rezept';
-    $('#rf-title').value=r?r.title:'';
-    $('#rf-serv').value=r&&r.servings?r.servings:'';
-    $('#rf-ing').value=r?(r.ing||[]).map(function(i){return (i.amount?i.amount+' ':'')+i.name}).join('\n'):'';
-    $('#rf-steps').value=r?(r.steps||[]).join('\n'):'';
-    delete $('#r-form').dataset.dirty;$('#r-form').hidden=false;$('#r-new').hidden=true;$('#rf-title').focus();
-    $('#r-form').scrollIntoView({block:'start',behavior:'smooth'});
+    var d=drafts[editId||''],v=d||(r?[r.title,r.servings||'',(r.ing||[]).map(function(i){return (i.amount?i.amount+' ':'')+i.name}).join('\n'),(r.steps||[]).join('\n')]:['','','','']);
+    $('#rf-head').textContent=r?'Rezept bearbeiten':'Neues Rezept';
+    RF.forEach(function(q,k){$(q).value=v[k]});
+    if(d)$('#r-form').dataset.dirty='1';else delete $('#r-form').dataset.dirty;
+    openAdd($('#r-box'));$('#r-form .sheet-more').scrollTop=0;$('#rf-title').focus();
   }
-  function closeForm(){editId=null;delete $('#r-form').dataset.dirty;$('#r-form').hidden=true;$('#r-new').hidden=false}
+  function keepDraft(){
+    var v=RF.map(function(q){return $(q).value}),k=editId||'';
+    if(dirty($('#r-form'))&&v.join('').trim())drafts[k]=v;else delete drafts[k];
+  }
+  function closeForm(){delete $('#r-form').dataset.dirty;closeAdd();editId=null}
   function saveForm(){
     var title=$('#rf-title').value.trim().slice(0,80);
     var ing=$('#rf-ing').value.split('\n').map(parseIngLine).filter(Boolean).slice(0,40);
