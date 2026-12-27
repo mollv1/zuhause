@@ -272,8 +272,6 @@ details.rcp li.it{padding:9px 2px}
 #st-ask{margin-bottom:12px}
 .st-top{display:flex;justify-content:space-between;align-items:center}
 #st-btn[hidden]{display:none}
-.st-row.wait{opacity:.6}
-.st-pick em{margin-left:auto;font-style:normal;font-weight:400;font-size:14px;color:var(--mut);white-space:nowrap}
 .st-row{display:flex;align-items:stretch;margin:6px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .st-row button{background:none;border:none;border-radius:0;color:inherit;min-height:46px}
 .st-row.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -1376,7 +1374,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
   $('#rem').addEventListener('click',function(){location.hash='#todos'});
 
   /* ---------- Läden und Standort ---------- */
-  var STK='zuhause-store-v2',SS={cur:'',last:'',act:0},SESSION=2*3600*1000,stEdit='',ask=null,locating=0;
+  var STK='zuhause-store-v2',SS={cur:'',last:'',act:0,fresh:''},SESSION=2*3600*1000,stEdit='',ask=null,locating=0;
   try{var ss0=JSON.parse(localStorage.getItem(STK)||'null');if(ss0)SS=Object.assign(SS,ss0)}catch(e){}
   function saveSS(){try{localStorage.setItem(STK,JSON.stringify(SS))}catch(e){}}
   function activeStore(){return SS.cur&&Date.now()-SS.act<SESSION&&storeById(SS.cur)?SS.cur:''}
@@ -1415,12 +1413,17 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
         done(best);
       }).catch(function(){clearTimeout(tm);done(null)});
   }
-  function beginAt(x){
+  function beginAt(x,fresh){
+    var old=SS.cur!==x.id&&SS.fresh===SS.cur?storeById(SS.fresh):null;
     $('#st-new').blur(); // Tastatur schliessen
-    ask=null;locating=0;SS.cur=x.id;SS.last=x.id;SS.act=Date.now();saveSS();
+    /* Von einem eben automatisch erkannten Laden weg, ohne dort etwas abgehakt zu haben: Er war falsch und wird nicht behalten. */
+    if(old&&S.shopping.some(function(i){return i.store===old.id}))old=null;
+    if(old&&x.lat==null&&old.lat!=null){x=Object.assign({},x,{lat:old.lat,lng:old.lng});save('stores',x)}
+    ask=null;locating=0;SS.cur=x.id;SS.last=x.id;SS.act=Date.now();SS.fresh=fresh?x.id:SS.fresh===x.id?x.id:'';saveSS();
+    if(old)remove('stores',old.id);
     toast('Einkauf bei '+x.name);tellShopping(x.name);renderStores();renderShop();
   }
-  /* Startet beim gespeicherten Laden in der Nähe. Ist keiner da oder fehlt der Standort, fragt die App nach. */
+  /* Startet beim gespeicherten Laden in der Nähe, sonst beim Laden, den die Karte erkennt. Erst wenn beides nichts bringt, fragt die App nach. */
   function startShopping(){
     var run=locating=Date.now();renderStores();
     getPos(function(c){
@@ -1428,9 +1431,10 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
       var best=null,bd=1e9;
       S.stores.forEach(function(x){if(x.lat==null)return;var dd=dist(c.latitude,c.longitude,x.lat,x.lng);if(dd<bd){bd=dd;best=x}});
       if(best&&bd<=150){beginAt(best);return}
-      var q=askStore(c);q.found=null; // null: Karte wird noch gefragt
-      findShopName(c.latitude,c.longitude,function(n){if(ask===q){q.found=n?n.slice(0,40):'';renderStores()}});
-      renderStores();
+      findShopName(c.latitude,c.longitude,function(n){
+        if(locating!==run)return;
+        if(n)startNamed(n,c,true);else askStore(c);
+      });
     },function(){if(locating===run)askStore(null)});
   }
   function askStore(c){
@@ -1443,14 +1447,18 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
   function switchStore(){var q=askStore(null);getPos(function(c){q.pos=c})}
   function storeByName(n){return S.stores.find(function(s){return s.name.toLowerCase()===n.toLowerCase()})}
   function addStore(n){
-    n=n.trim().slice(0,40);if(!n||!ask){$('#st-new').focus();return}
-    var x=storeByName(n);
-    if(x){pickStore(x);return}
-    x={id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n,lat:ask.pos?ask.pos.latitude:null,lng:ask.pos?ask.pos.longitude:null,by:me,ts:Date.now()};
-    save('stores',x);beginAt(x);
+    n=n.trim();if(!n||!ask){$('#st-new').focus();return}
+    startNamed(n,ask.pos,false);
   }
-  function pickStore(x){
-    if(ask&&ask.pos&&x.lat==null){x=Object.assign({},x,{lat:ask.pos.latitude,lng:ask.pos.longitude});save('stores',x)} // ohne Standort angelegt
+  function startNamed(n,pos,fresh){
+    n=n.trim().slice(0,40);
+    var x=storeByName(n);
+    if(x){pickStore(x,pos);return}
+    x={id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n,lat:pos?pos.latitude:null,lng:pos?pos.longitude:null,by:me,ts:Date.now()};
+    save('stores',x);beginAt(x,fresh);
+  }
+  function pickStore(x,pos){
+    if(pos&&x.lat==null){x=Object.assign({},x,{lat:pos.latitude,lng:pos.longitude});save('stores',x)} // ohne Standort angelegt
     beginAt(x);
   }
   /* Der andere bekommt eine Nachricht und kann noch etwas auf die Liste setzen. Höchstens einmal in zwei Stunden. */
@@ -1462,7 +1470,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
       await ghStart(ghTok);
     }catch(e){SS.told=old||0;saveSS()}
   }
-  function endShopping(){SS.cur='';ask=null;saveSS();toast('Einkauf beendet');renderStores();renderShop()}
+  function endShopping(){SS.cur='';SS.fresh='';ask=null;saveSS();toast('Einkauf beendet');renderStores();renderShop()}
   function renderStores(){
     var lbl=$('#st-lbl');if(!lbl)return;
     var a=activeStore(),x=a&&storeById(a);
@@ -1472,22 +1480,14 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     $('#st-ic').innerHTML=x?'<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16 9.500"/>':'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
     var box=$('#st-list');
     box.replaceChildren();
-    /* Von der Karte erkannter Laden zuoberst. Ist er schon gespeichert, rückt der gespeicherte nach oben. */
-    var found=ask&&ask.found,known=found?storeByName(found):null;
-    if(ask&&(found===null||found&&!known)){
-      var sug=h('button',{type:'button',class:'st-pick',disabled:!found,onclick:function(){addStore(found)}});
-      sug.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
-      sug.append(h('span',{},found||'Laden wird gesucht …'));if(found)sug.append(h('em',null,'in der Nähe'));
-      box.append(h('div',{class:'st-row'+(found?'':' wait')},sug));
-    }
-    S.stores.slice().sort(function(p,q){return (q===known)-(p===known)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
+    S.stores.slice().sort(function(p,q){return String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
       var on=x.id===activeStore();
       var pick=h('button',{type:'button',class:'st-pick','aria-pressed':String(on),'aria-label':on?x.name+': hier wird eingekauft':'Hier einkaufen: '+x.name});
       pick.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(on?'<path d="m5 12.500 4.500 4.500L19 7.500"/>':'<path d="M3 4h2.200l2.300 11h10.300L20 7.500H6.300"/><circle cx="9.500" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>')+'</svg>';
       pick.append(h('span',{},x.name));
       pick.addEventListener('click',function(){
         if(on){closeAsk();return}
-        pickStore(x);
+        pickStore(x,ask&&ask.pos);
       });
       box.append(h('div',{class:'st-row'+(on?' on':'')},pick));
     });
@@ -1497,6 +1497,7 @@ body:has(#s-new.open) #toast{z-index:6;bottom:auto;top:calc(16px + env(safe-area
     function close(){inp.blur();stEdit='';renderStats()} // ohne Fokus, sonst zeichnet renderStats nicht neu
     function ok(){
       var n=inp.value.trim(),c=storeById(x.id);if(!n)return;
+      if(SS.fresh===x.id){SS.fresh='';saveSS()} // von Hand bestätigt
       if(c&&n!==c.name)save('stores',Object.assign({},c,{name:n}));
       close();
     }
