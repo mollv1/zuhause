@@ -69,6 +69,16 @@ final class Overview {
         return PendingIntent.getBroadcast(c, 8, new Intent(c, Widget.class).setAction(Widget.OVERVIEW), PendingIntent.FLAG_IMMUTABLE);
     }
 
+    static String token(JSONObject conf) {
+        JSONObject f = conf == null ? null : conf.optJSONObject("fields");
+        return f == null ? "" : Toggle.text(f, "token");
+    }
+
+    /** Startet den Versand der Benachrichtigungen. */
+    static void send(String token) throws IOException {
+        Api.post(START, "application/json", "{\"ref\":\"main\"}", token);
+    }
+
     /** Netzwerkzugriff. Ohne Verbindung klappt es beim nächsten Laden des Widgets. */
     static void check(Context c, Api.Session s) throws IOException, JSONException {
         ZonedDateTime now = ZonedDateTime.now(ZONE);
@@ -79,12 +89,10 @@ final class Overview {
         String meta = Api.name("meta", "notify"), conf = Api.name("config", "github");
         Map<String, JSONObject> d = Api.get(s, meta, conf);
         if (!sent(d.get(meta), day, slot)) {
-            JSONObject f = d.containsKey(conf) ? d.get(conf).optJSONObject("fields") : null;
-            JSONObject t = f == null ? null : f.optJSONObject("token");
-            String token = t == null ? "" : t.optString("stringValue");
+            String token = token(d.get(conf));
             if (token.isEmpty()) return; // Sofort-Benachrichtigung ist nicht eingerichtet
             try {
-                Api.post(START, "application/json", "{\"ref\":\"main\"}", token);
+                send(token);
             } catch (Api.HttpException e) {
                 if (e.code >= 500) throw e; // sonst ist der Token abgelaufen, nicht ständig versuchen
             }

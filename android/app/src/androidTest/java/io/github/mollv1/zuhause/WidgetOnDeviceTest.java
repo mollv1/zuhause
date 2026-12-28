@@ -119,6 +119,42 @@ public class WidgetOnDeviceTest {
         host.deleteHost();
     }
 
+    /** «Jetzt einkaufen»: Die Suche öffnet sich und die Standortabfrage antwortet immer, auch ohne Empfang. */
+    @Test
+    public void shoppingButtonAsksForTheLocation() throws Exception {
+        for (String p : new String[]{"ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"})
+            ins.getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission." + p);
+        CountDownLatch done = new CountDownLatch(1);
+        ins.runOnMainSync(() -> Place.find(c, l -> done.countDown()));
+        assertTrue("Antwort", done.await(25, TimeUnit.SECONDS));
+
+        place(Widget.class, "[{'k':'head','v':'einkauf','l':'einkauf','t':'Einkauf'}]");
+        // Das Netz wird nicht gebraucht: Der Test schliesst die Suche sofort wieder
+        Store.prefs(c).edit().putString(Store.TOKEN, "x").putLong(Store.TIME, 1).commit();
+        Widget.redraw(c);
+        for (int i = 0; i < 40 && !visible("Jetzt einkaufen"); i++) SystemClock.sleep(250);
+        Instrumentation.ActivityMonitor m = ins.addMonitor(StartActivity.class.getName(), null, false);
+        tap("Jetzt einkaufen");
+        Activity a = ins.waitForMonitorWithTimeout(m, 20_000);
+        assertNotNull("Suche geöffnet", a);
+        ins.runOnMainSync(a::finish);
+        // Läuft ein Einkauf, steht dort der Laden und er lässt sich beenden
+        Store.prefs(c).edit().putString(Store.TOKEN, "x").putString(Store.TRIP, "{'sid':'m','name':'Migros'}").commit();
+        Widget.redraw(c);
+        for (int i = 0; i < 40 && !visible("Einkauf bei Migros"); i++) SystemClock.sleep(250);
+        tap("Beenden");
+        for (int i = 0; i < 40 && !visible("Jetzt einkaufen"); i++) SystemClock.sleep(250);
+        assertTrue("beendet", visible("Jetzt einkaufen"));
+        host.deleteHost();
+        Store.prefs(c).edit().clear().commit();
+    }
+
+    private boolean visible(String text) {
+        boolean[] ok = {false};
+        ins.runOnMainSync(() -> ok[0] = find(widget, text) != null);
+        return ok[0];
+    }
+
     private String shell(String command) throws Exception {
         try (ParcelFileDescriptor p = ins.getUiAutomation().executeShellCommand(command);
              FileInputStream in = new FileInputStream(p.getFileDescriptor())) {

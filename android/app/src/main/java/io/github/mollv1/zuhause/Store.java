@@ -8,7 +8,7 @@ import org.json.JSONException;
 
 /** Anmeldung und letzter Stand, nur im privaten Speicher dieser App. */
 final class Store {
-    static final String TOKEN = "token", UID = "uid", ROWS = "rows", TIME = "time", ERROR = "error", OPS = "ops";
+    static final String TOKEN = "token", UID = "uid", ROWS = "rows", TIME = "time", ERROR = "error", OPS = "ops", TRIP = "trip";
 
     /** Schützt ROWS und OPS, die Tippen und Hintergrundjob gleichzeitig ändern können. */
     static final Object LOCK = new Object();

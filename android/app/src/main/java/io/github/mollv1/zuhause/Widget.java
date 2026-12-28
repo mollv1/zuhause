@@ -22,6 +22,7 @@ public class Widget extends AppWidgetProvider {
     static final String TOGGLE = "io.github.mollv1.zuhause.TOGGLE";
     static final String TICK = "io.github.mollv1.zuhause.TICK";
     static final String OVERVIEW = "io.github.mollv1.zuhause.OVERVIEW";
+    static final String END = "io.github.mollv1.zuhause.END";
     static final String SELECT = "io.github.mollv1.zuhause.SELECT";
     private static final int TABS_PER_ROW = 3, MAX_ROWS = 100;
     static final String SHOP = "einkauf", TODOS = "todos";
@@ -65,6 +66,11 @@ public class Widget extends AppWidgetProvider {
         } else if (OVERVIEW.equals(i.getAction())) {
             Overview.arm(c);
             RefreshJob.now(c);
+        } else if (END.equals(i.getAction())) {
+            if (Shopping.end(c)) {
+                redraw(c);
+                RefreshJob.afterToggle(c);
+            }
         } else if (SELECT.equals(i.getAction())) {
             Store.prefs(c).edit().putString(Store.tab(i.getIntExtra("w", 0)), i.getStringExtra("l")).commit();
             redraw(c);
@@ -112,6 +118,9 @@ public class Widget extends AppWidgetProvider {
             v.addView(R.id.tabs, line);
         }
 
+        v.setViewVisibility(R.id.trip, connected && time > 0 && SHOP.equals(view) ? View.VISIBLE : View.GONE);
+        if (SHOP.equals(view)) trip(c, v, widgetId, p.getString(Store.TRIP, ""));
+
         String empty;
         if (!connected) empty = "auth".equals(p.getString(Store.ERROR, ""))
                 ? "Anmeldung abgelaufen. Öffne die App: Einstellungen > Widget verbinden."
@@ -150,6 +159,28 @@ public class Widget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.header, app);
         v.setOnClickPendingIntent(R.id.empty, app);
         return v;
+    }
+
+    /** «Jetzt einkaufen» oder der laufende Einkauf. Den Laden korrigieren kann man nur in der App. */
+    private static void trip(Context c, RemoteViews v, int widgetId, String json) {
+        JSONObject t = null;
+        try {
+            if (!json.isEmpty()) t = new JSONObject(json);
+        } catch (org.json.JSONException e) {
+            // wie kein Einkauf, das nächste Laden korrigiert es
+        }
+        boolean on = t != null;
+        v.setTextViewText(R.id.trip_main, on ? "Einkauf bei " + t.optString("name") : c.getString(R.string.shop_now));
+        v.setInt(R.id.trip_main, "setBackgroundResource", on ? R.drawable.tab_off : R.drawable.tab_on);
+        v.setTextColor(R.id.trip_main, on ? c.getColor(R.color.ink) : 0xffffffff);
+        v.setViewVisibility(R.id.trip_end, on ? View.VISIBLE : View.GONE);
+        v.setTextViewText(R.id.trip_end, on && !t.optString("host").isEmpty() ? "Verlassen" : "Beenden");
+        v.setOnClickPendingIntent(R.id.trip_end, PendingIntent.getBroadcast(c, 9,
+                new Intent(c, Widget.class).setAction(END).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        Intent i = on ? new Intent(Intent.ACTION_VIEW, Uri.parse(BASE + SHOP), c, MainActivity.class)
+                : new Intent(Intent.ACTION_VIEW, Uri.fromParts("start", String.valueOf(widgetId), null), c, StartActivity.class).putExtra("w", widgetId);
+        v.setOnClickPendingIntent(R.id.trip_main, PendingIntent.getActivity(c, on ? 10 : 11, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 
     private static RemoteViews tab(Context c, JSONArray rows, String view, int widgetId, JSONObject t, boolean on) {

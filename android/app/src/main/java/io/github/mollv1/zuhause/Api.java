@@ -128,10 +128,14 @@ final class Api {
     }
 
     static String post(String url, String type, String body, String idToken) throws IOException {
+        return post(url, type, body, idToken, 15000);
+    }
+
+    static String post(String url, String type, String body, String idToken, int timeout) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(15000);
+            c.setConnectTimeout(timeout);
+            c.setReadTimeout(timeout);
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", type);

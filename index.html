@@ -1686,6 +1686,8 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     renderStores();
     return ask;
   }
+  /* Das Widget öffnet #wo, wenn es keinen Laden erkannt hat */
+  function askHash(){if(location.hash==='#wo'){location.replace('#einkauf');switchStore()}}
   function closeAsk(){ask=null;renderStores()}
   /* Den Laden umbenennen, in dem gerade eingekauft wird. */
   function renameStore(){
@@ -1726,12 +1728,14 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* ---------- Zusammen einkaufen ----------
      trips/{Konto} sagt den anderen, wo jemand einkauft (sid, leer = beendet). ts löst die Nachricht aus.
      Das Android-Widget ordnet damit Abgehaktes dem Laden zu (Trip.java). Dafür stehen auch der Einkauf, dem man beigetreten ist (host, shop),
-     und der letzte Abschnitt davor (was, from, to), falls ein Haken ohne Empfang erst später ankommt. */
+     und der letzte Abschnitt davor (was, from, to), falls ein Haken ohne Empfang erst später ankommt.
+     Startet oder beendet das Widget selbst einen Einkauf (Shopping.java), steht der Zeitpunkt in w und die App übernimmt ihn. */
   async function shareTrip(){
     if(!db||!me||me==='lokal')return;
     var x=storeById(activeStore()),t={id:me,by:me,sid:''},old=S.trips.find(function(o){return o.id===me})||{},o=old.sid||old.shop;
     if(x&&SS.host)t={id:me,by:me,sid:'',host:SS.host,shop:x.id,at:SS.act};
     else if(x)t={id:me,by:me,sid:x.id,at:SS.act,list:cur.shopping,store:/^Laden \d+$/.test(x.name)?'':x.name,ts:SS.told||0};
+    t.told=SS.told||0;
     if(o)Object.assign(t,{was:o,from:old.at||0,to:Date.now()});
     else if(old.was)Object.assign(t,{was:old.was,from:old.from,to:old.to});
     await db.doc('trips/'+me).set(t);
@@ -1757,6 +1761,18 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     shareTrip().catch(function(){});
     toast('Du kaufst mit '+who(id)+' ein');render();
   }
+  /* Einkauf, der im Android-Widget gestartet oder beendet wurde */
+  function followWidget(){
+    var t=S.trips.find(function(x){return x.id===me});
+    if(!t||!(t.w>(SS.w||0)))return;
+    SS.w=t.w;
+    if(t.w<=SS.act||Date.now()-lastAct(t.sid,t.w)>=SESSION){saveSS();return} // inzwischen ging es in der App weiter
+    SS.told=Math.max(SS.told||0,t.told||0);
+    if(!t.sid){if(activeStore())stopShopping('Einkauf beendet',true);else saveSS();return}
+    ask=null;locating=0;SS.cur=SS.last=t.sid;SS.act=t.at;SS.host='';SS.fresh=t.fresh?t.sid:'';saveSS();
+    if(t.list!==cur.shopping&&listsOf('shopping').some(function(l){return l.id===t.list})){cur.shopping=t.list;saveCur()}
+    render();
+  }
   /* Wer beigetreten ist, wechselt den Laden mit und ist fertig, wenn der Einkauf beendet wird. */
   function followTrip(){
     if(!SS.host)return;
@@ -1770,11 +1786,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function endShopping(){
     stopShopping(SS.host?'Einkauf verlassen':'Einkauf beendet');
   }
-  function stopShopping(msg){
+  function stopShopping(msg,told){
     var a=activeStore();
     if(a&&S.shopping.some(function(i){return i.store===a&&i.doneAt>Date.now()-SESSION})){SS.ended=a;SS.endAt=Date.now()}
     SS.cur='';SS.fresh='';SS.host='';ask=null;saveSS();toast(msg);renderStores();renderShop();
-    shareTrip().catch(function(){});
+    if(!told)shareTrip().catch(function(){});
   }
   function renderStores(){
     var lbl=$('#st-lbl');if(!lbl)return;
@@ -2086,6 +2102,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     renderRecipes();
     importHash();window.addEventListener('hashchange',importHash);
     fixHash();window.addEventListener('hashchange',fixHash);
+    askHash();window.addEventListener('hashchange',askHash);
   }
 
   /* ---------- Einstellungen ---------- */
@@ -2274,6 +2291,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       if(!gotData){gotData=true;clearTimeout(loadT);setSync('Gemeinsam synchronisiert',true)}
       resolveNames();mirror();render();renderAcct();
       if(coll==='shopping')dropNotes();
+      if(coll==='trips')followWidget();
       if(coll==='trips'||coll==='stores')followTrip();
     },function(e){
       var denied=e&&e.code==='permission-denied';

@@ -257,6 +257,59 @@ public class WidgetTest {
     }
 
     @Test
+    public void nearestShopIsChosen() throws Exception {
+        String map = "{'elements':[{'lat':46.7580,'lon':7.6280,'tags':{'name':'Migros','shop':'supermarket'}},"
+                + "{'lat':46.7580,'lon':7.6285,'tags':{'name':'Coop City','shop':'department_store'}},"
+                + "{'lat':46.7580,'lon':7.6281,'tags':{'name':'Schmuck','shop':'jewelry'}},"
+                + "{'members':[{'role':'outer','geometry':[{'lat':46.75,'lon':7.62},{'lat':46.75,'lon':7.63},{'lat':46.751,'lon':7.63},{'lat':46.75,'lon':7.62}]}],'tags':{'name':'Weit'}}]}";
+        java.util.List<Shops.Shop> shops = Shops.parse(new JSONObject(map), 46.7580, 7.6280);
+        JSONArray saved = new JSONArray("[{'id':'m','name':'Migros Bälliz'},{'id':'c','name':'Coop City','lat':46.7580,'lng':7.6285}]");
+        assertEquals("m", Shops.choose(46.7580, 7.6280, saved, shops, "").getString("id"));
+        assertEquals("eben beendet", "c", Shops.choose(46.7580, 7.6280, saved, shops, "m").getString("id"));
+        JSONObject fresh = Shops.choose(46.7580, 7.6280, new JSONArray(), shops, "");
+        assertEquals("Migros", fresh.getString("name"));
+        assertFalse(fresh.has("id"));
+        assertEquals(null, Shops.choose(46.9, 7.4, saved, new java.util.ArrayList<>(), ""));
+    }
+
+    @Test
+    public void startAndEndKeepThePartBefore() throws Exception {
+        JSONObject f = Shopping.startFields(null, "ich", "m", "Migros", "einkauf", 100, 100, true);
+        assertEquals("m", f.getJSONObject("sid").getString("stringValue"));
+        assertEquals("100", f.getJSONObject("w").getString("integerValue"));
+        assertTrue(f.getJSONObject("fresh").getBoolean("booleanValue"));
+        f = Shopping.startFields(new JSONObject("{'id':'ich','host':'sie','shop':'c','at':50}"), "ich", "m", "Laden 1", "l1", 100, 7, false);
+        assertEquals("c", f.getJSONObject("was").getString("stringValue"));
+        assertEquals("50", f.getJSONObject("from").getString("integerValue"));
+        assertEquals("", f.getJSONObject("store").getString("stringValue"));
+        assertFalse(f.has("host") || f.has("fresh"));
+        f = Shopping.base(new JSONObject("{'id':'ich','sid':'m','at':50}"), "ich", 200, 7);
+        assertEquals("", f.getJSONObject("sid").getString("stringValue"));
+        assertEquals("m", f.getJSONObject("was").getString("stringValue"));
+        assertEquals("200", f.getJSONObject("to").getString("integerValue"));
+    }
+
+    @Test
+    public void endIsQueuedOnce() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        assertFalse(Shopping.end(c));
+        Store.prefs(c).edit().putString(Store.TRIP, "{'sid':'m','name':'Migros'}").commit();
+        assertTrue(Shopping.end(c));
+        assertFalse(Shopping.end(c));
+        JSONArray ops = new JSONArray(Store.prefs(c).getString(Store.OPS, ""));
+        assertEquals(1, ops.length());
+        JSONArray rows = sample();
+        Toggle.reapply(rows, ops);
+        assertEquals(sample().toString(), rows.toString());
+    }
+
+    @Test
+    public void rendersTrip() throws Exception {
+        Store.prefs(RuntimeEnvironment.getApplication()).edit().putString(Store.TRIP, "{'sid':'m','name':'Migros Bälliz'}").commit();
+        render("einkauf-unterwegs", Widget.SHOP);
+    }
+
+    @Test
     public void nextDueIsNeverInThePast() {
         assertEquals("2026-12-26", Toggle.nextDue("", "d", "2026-12-25"));
         assertEquals("2026-12-26", Toggle.nextDue("2026-12-25", "d", "2026-12-25"));

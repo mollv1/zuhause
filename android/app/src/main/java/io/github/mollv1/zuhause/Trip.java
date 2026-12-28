@@ -60,7 +60,7 @@ final class Trip {
         return at - from < SESSION;
     }
 
-    private static JSONObject byId(JSONArray a, String id) {
+    static JSONObject byId(JSONArray a, String id) {
         for (int i = 0; i < a.length(); i++) if (id.equals(a.optJSONObject(i).optString("id"))) return a.optJSONObject(i);
         return null;
     }

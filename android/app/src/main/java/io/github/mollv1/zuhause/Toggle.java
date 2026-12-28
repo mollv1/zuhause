@@ -44,6 +44,7 @@ final class Toggle {
     static void reapply(JSONArray rows, JSONArray ops) throws JSONException {
         for (int i = 0; i < ops.length(); i++) {
             JSONObject op = ops.getJSONObject(i);
+            if (op.has("end")) continue;
             JSONObject r = find(rows, "todos".equals(op.getString("c")) ? Widget.TODOS : Widget.SHOP, op.getString("id"));
             if (op.has("due")) {
                 if (r != null) Shift.show(r, op.getString("due"));
@@ -66,6 +67,10 @@ final class Toggle {
     }
 
     static void send(Api.Session s, JSONObject op) throws IOException, JSONException {
+        if (op.has("end")) {
+            Shopping.sendEnd(s, op.getLong("end"));
+            return;
+        }
         String name = Api.name(op.getString("c"), op.getString("id")), next = Api.name(op.getString("c"), op.optString("n", "-"));
         if (op.optBoolean("done") && "shopping".equals(op.getString("c"))) op.put("store", Trip.find(s, op.getLong("at")));
         for (int attempt = 0; ; attempt++) {
@@ -137,20 +142,20 @@ final class Toggle {
         return d.toString();
     }
 
-    private static boolean bool(JSONObject f, String k) {
+    static boolean bool(JSONObject f, String k) {
         JSONObject v = f.optJSONObject(k);
         return v != null && v.optBoolean("booleanValue");
     }
 
-    private static String text(JSONObject f, String k) {
+    static String text(JSONObject f, String k) {
         JSONObject v = f.optJSONObject(k);
         return v == null ? "" : v.optString("stringValue");
     }
 
-    private static JSONObject val(boolean b) throws JSONException { return new JSONObject().put("booleanValue", b); }
-    private static JSONObject num(long n) throws JSONException { return new JSONObject().put("integerValue", String.valueOf(n)); }
-    private static JSONObject str(String s) throws JSONException { return new JSONObject().put("stringValue", s); }
-    private static JSONObject none() throws JSONException { return new JSONObject().put("nullValue", "NULL_VALUE"); }
+    static JSONObject val(boolean b) throws JSONException { return new JSONObject().put("booleanValue", b); }
+    static JSONObject num(long n) throws JSONException { return new JSONObject().put("integerValue", String.valueOf(n)); }
+    static JSONObject str(String s) throws JSONException { return new JSONObject().put("stringValue", s); }
+    static JSONObject none() throws JSONException { return new JSONObject().put("nullValue", "NULL_VALUE"); }
 
     private Toggle() {}
 }

@@ -111,10 +111,13 @@ public class RefreshJob extends JobService {
                 Api.Session s = Api.login(token);
                 JSONArray rows = Rows.build(Api.open(s, "shopping"), Api.open(s, "todos"), Api.all(s, "lists"),
                         s.uid, Toggle.today());
+                JSONObject trip = Shopping.current(s);
                 synchronized (Store.LOCK) {
                     // Was während des Ladens getippt wurde, bleibt sichtbar abgehakt
-                    Toggle.reapply(rows, new JSONArray(p.getString(Store.OPS, "[]")));
-                    p.edit().putString(Store.ROWS, rows.toString()).commit();
+                    JSONArray ops = new JSONArray(p.getString(Store.OPS, "[]"));
+                    Toggle.reapply(rows, ops);
+                    for (int i = 0; i < ops.length(); i++) if (ops.getJSONObject(i).has("end")) trip = null;
+                    p.edit().putString(Store.TRIP, trip == null ? "" : trip.toString()).putString(Store.ROWS, rows.toString()).commit();
                 }
                 e.putString(Store.TOKEN, s.refreshToken).putString(Store.UID, s.uid)
                        .putLong(Store.TIME, System.currentTimeMillis()).remove(Store.ERROR);
@@ -124,7 +127,7 @@ public class RefreshJob extends JobService {
                     // beim nächsten Laden erneut, das Widget selbst ist aktuell
                 }
             } catch (Api.AuthException x) {
-                e.remove(Store.TOKEN).remove(Store.ROWS).putString(Store.ERROR, "auth");
+                e.remove(Store.TOKEN).remove(Store.ROWS).remove(Store.TRIP).putString(Store.ERROR, "auth");
             } catch (Exception x) {
                 ok = false;
                 e.putString(Store.ERROR, "net");
