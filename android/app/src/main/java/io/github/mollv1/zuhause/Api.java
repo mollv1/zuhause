@@ -65,6 +65,15 @@ final class Api {
         return query(s, "{\"structuredQuery\":{\"from\":[{\"collectionId\":\"" + coll + "\"}]}}");
     }
 
+    /** Alle Artikel, die in diesem Laden abgehakt wurden. */
+    static JSONArray inStore(Session s, String store) throws IOException, JSONException {
+        return query(s, new JSONObject().put("structuredQuery", new JSONObject()
+                .put("from", new JSONArray().put(new JSONObject().put("collectionId", "shopping")))
+                .put("where", new JSONObject().put("fieldFilter", new JSONObject()
+                        .put("field", new JSONObject().put("fieldPath", "store")).put("op", "EQUAL")
+                        .put("value", new JSONObject().put("stringValue", store))))).toString());
+    }
+
     private static JSONArray query(Session s, String q) throws IOException, JSONException {
         return parse(post(DB + ":runQuery", "application/json", q, s.idToken));
     }

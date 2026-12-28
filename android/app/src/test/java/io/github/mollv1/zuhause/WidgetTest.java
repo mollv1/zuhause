@@ -206,6 +206,56 @@ public class WidgetTest {
         assertTrue(w.getJSONObject(1).getString("delete").endsWith("/todos/b"));
     }
 
+    private static String store(String trips, long at, long... ticks) throws Exception {
+        JSONArray t = new JSONArray();
+        for (long d : ticks) t.put(new JSONObject().put("doneAt", d));
+        return Trip.store(new JSONArray(trips), "ich", at, id -> t);
+    }
+
+    @Test
+    public void ticksBelongToTheRunningTrip() throws Exception {
+        long h = 3600_000L;
+        String own = "[{'id':'ich','sid':'migros','at':1000}]";
+        assertEquals("migros", store(own, 1000 + h));
+        assertEquals("vor dem Start", "", store(own, 999));
+        assertEquals("nach zwei Stunden", "", store(own, 1000 + 3 * h));
+        assertEquals("verlängert", "migros", store(own, 1000 + 3 * h, 1000 + h + h / 2));
+        assertEquals("Lücke", "", store(own, 1000 + 6 * h, 1000 + h, 1000 + 5 * h));
+        assertEquals("kein Einkauf", "", store("[]", 5));
+        assertEquals("nur die andere Person", "", store("[{'id':'sie','sid':'coop','at':1000}]", 2000));
+
+        // Ohne Empfang getippt, übertragen erst nach dem Beenden oder Wechseln
+        String ended = "[{'id':'ich','sid':'','was':'migros','from':1000,'to':5000}]";
+        assertEquals("migros", store(ended, 4000));
+        assertEquals("", store(ended, 6000));
+        String moved = "[{'id':'ich','sid':'coop','at':5000,'was':'migros','from':1000,'to':5000}]";
+        assertEquals("migros", store(moved, 4000));
+        assertEquals("coop", store(moved, 6000));
+
+        // Beigetreten
+        String me = "{'id':'ich','sid':'','host':'sie','shop':'coop','at':2000}";
+        assertEquals("coop", store("[" + me + ",{'id':'sie','sid':'coop','at':1000}]", 3000));
+        assertEquals("vor dem Beitreten", "", store("[" + me + ",{'id':'sie','sid':'coop','at':1000}]", 1500));
+        assertEquals("beendet", "", store("[" + me + ",{'id':'sie','sid':'','was':'coop','from':1000,'to':4000}]", 5000));
+        assertEquals("späterer Einkauf", "", store("[" + me + ",{'id':'sie','sid':'migros','at':" + 24 * h + "}]", 25 * h));
+    }
+
+    @Test
+    public void tickingAnItemSavesStoreAndPerson() throws Exception {
+        JSONObject open = new JSONObject("{'updateTime':'T','fields':{'done':{'booleanValue':false}}}"), closed = new JSONObject("{'updateTime':'T','fields':{'done':{'booleanValue':true}}}");
+        JSONObject op = op(true).put("c", "shopping").put("store", "migros");
+        JSONObject u = Toggle.writes(open, false, op, "ich", "2026-12-25").getJSONObject(0);
+        assertEquals("[\"done\",\"doneAt\",\"doneBy\",\"store\"]", u.getJSONObject("updateMask").getJSONArray("fieldPaths").toString());
+        JSONObject f = u.getJSONObject("update").getJSONObject("fields");
+        assertEquals("migros", f.getJSONObject("store").getString("stringValue"));
+        assertEquals("ich", f.getJSONObject("doneBy").getString("stringValue"));
+        f = Toggle.writes(open, false, op.put("store", ""), "ich", "2026-12-25").getJSONObject(0).getJSONObject("update").getJSONObject("fields");
+        assertTrue(f.getJSONObject("store").has("nullValue"));
+        f = Toggle.writes(closed, false, op(false).put("c", "shopping"), "ich", "2026-12-25").getJSONObject(0).getJSONObject("update").getJSONObject("fields");
+        assertTrue(f.getJSONObject("store").has("nullValue"));
+        assertTrue(f.getJSONObject("doneBy").has("nullValue"));
+    }
+
     @Test
     public void nextDueIsNeverInThePast() {
         assertEquals("2026-12-26", Toggle.nextDue("", "d", "2026-12-25"));

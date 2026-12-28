@@ -67,6 +67,7 @@ final class Toggle {
 
     static void send(Api.Session s, JSONObject op) throws IOException, JSONException {
         String name = Api.name(op.getString("c"), op.getString("id")), next = Api.name(op.getString("c"), op.optString("n", "-"));
+        if (op.optBoolean("done") && "shopping".equals(op.getString("c"))) op.put("store", Trip.find(s, op.getLong("at")));
         for (int attempt = 0; ; attempt++) {
             try {
                 Map<String, JSONObject> docs = Api.get(s, name, next);
@@ -96,9 +97,12 @@ final class Toggle {
 
         JSONObject set = new JSONObject().put("done", val(done)).put("doneAt", done ? num(op.getLong("at")) : none());
         JSONArray mask = new JSONArray().put("done").put("doneAt");
-        if (todo) {
-            set.put("doneBy", done ? str(uid) : none());
-            mask.put("doneBy");
+        set.put("doneBy", done ? str(uid) : none());
+        mask.put("doneBy");
+        if (!todo) {
+            String store = op.optString("store");
+            set.put("store", done && !store.isEmpty() ? str(store) : none());
+            mask.put("store");
         }
         String repeat = text(f, "repeat"), next = Api.name("todos", op.optString("n"));
         boolean spawn = todo && done && !repeat.isEmpty() && !bool(f, "spawned"), unspawn = todo && !done && nextExists;

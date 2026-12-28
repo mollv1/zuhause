@@ -1669,11 +1669,16 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     beginAt(x);
   }
   /* ---------- Zusammen einkaufen ----------
-     trips/{Konto} sagt den anderen, wo jemand einkauft (sid, leer = beendet). ts löst die Nachricht aus. */
+     trips/{Konto} sagt den anderen, wo jemand einkauft (sid, leer = beendet). ts löst die Nachricht aus.
+     Das Android-Widget ordnet damit Abgehaktes dem Laden zu (Trip.java). Dafür stehen auch der Einkauf, dem man beigetreten ist (host, shop),
+     und der letzte Abschnitt davor (was, from, to), falls ein Haken ohne Empfang erst später ankommt. */
   async function shareTrip(){
     if(!db||!me||me==='lokal')return;
-    var x=storeById(SS.host?'':activeStore()),t={id:me,by:me,sid:''};
-    if(x)t={id:me,by:me,sid:x.id,at:SS.act,list:cur.shopping,store:/^Laden \d+$/.test(x.name)?'':x.name,ts:SS.told||0};
+    var x=storeById(activeStore()),t={id:me,by:me,sid:''},old=S.trips.find(function(o){return o.id===me})||{},o=old.sid||old.shop;
+    if(x&&SS.host)t={id:me,by:me,sid:'',host:SS.host,shop:x.id,at:SS.act};
+    else if(x)t={id:me,by:me,sid:x.id,at:SS.act,list:cur.shopping,store:/^Laden \d+$/.test(x.name)?'':x.name,ts:SS.told||0};
+    if(o)Object.assign(t,{was:o,from:old.at||0,to:Date.now()});
+    else if(old.was)Object.assign(t,{was:old.was,from:old.from,to:old.to});
     await db.doc('trips/'+me).set(t);
   }
   /* Der andere bekommt eine Nachricht und kann noch etwas auf die Liste setzen. Höchstens einmal in zwei Stunden. */
@@ -1694,7 +1699,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     ask=null;locating=0;$('#st-new').blur();
     SS.host=id;SS.cur=SS.last=t.sid;SS.act=Date.now();SS.fresh='';saveSS();
     if(t.list!==cur.shopping&&listsOf('shopping').some(function(l){return l.id===t.list})){setCur('shopping',t.list);collapse()}
-    if(S.trips.some(function(x){return x.id===me&&x.sid}))shareTrip().catch(function(){});
+    shareTrip().catch(function(){});
     toast('Du kaufst mit '+who(id)+' ein');render();
   }
   /* Wer beigetreten ist, wechselt den Laden mit und ist fertig, wenn der Einkauf beendet wird. */
@@ -1704,18 +1709,17 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var t=S.trips.find(function(x){return x.id===SS.host});
     if(!t||!t.sid){stopShopping(who(SS.host)+' hat den Einkauf beendet');return}
     if(t.sid===SS.cur||!storeById(t.sid))return;
-    SS.cur=SS.last=t.sid;SS.act=Date.now();ask=null;saveSS();
+    SS.cur=SS.last=t.sid;SS.act=Date.now();ask=null;saveSS();shareTrip().catch(function(){});
     toast('Einkauf bei '+storeById(t.sid).name);render();
   }
   function endShopping(){
-    var own=!SS.host;
-    stopShopping(own?'Einkauf beendet':'Einkauf verlassen');
-    if(own)shareTrip().catch(function(){});
+    stopShopping(SS.host?'Einkauf verlassen':'Einkauf beendet');
   }
   function stopShopping(msg){
     var a=activeStore();
     if(a&&S.shopping.some(function(i){return i.store===a&&i.doneAt>Date.now()-SESSION})){SS.ended=a;SS.endAt=Date.now()}
     SS.cur='';SS.fresh='';SS.host='';ask=null;saveSS();toast(msg);renderStores();renderShop();
+    shareTrip().catch(function(){});
   }
   function renderStores(){
     var lbl=$('#st-lbl');if(!lbl)return;
