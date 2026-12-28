@@ -1269,6 +1269,47 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     });
     return box;
   }
+  /* Link #laden=NAME|ARTIKEL;ARTIKEL: ordnet den letzten Kauf dieser Artikel einem Laden zu, nach einem Tipp auf «Verschieben».
+     Mit / getrennte Namen werden der Reihe nach versucht. */
+  var stFix=null;
+  function fixHash(){
+    var hs=location.hash||'';if(hs.indexOf('#laden=')!==0)return;
+    var p;try{p=decodeURIComponent(hs.slice(7)).split('|')}catch(e){p=[]}
+    var n=(p[0]||'').trim().slice(0,40),l=(p[1]||'').split(';').map(function(t){return t.trim()}).filter(Boolean).slice(0,40);
+    if(n&&l.length)stFix={n:n,l:l};else toast('Der Link war unvollständig.');
+    location.hash='#statistik';renderStats();
+  }
+  function lastBought(term){
+    function norm(t){return String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]+/g,'')}
+    var hit=null;
+    term.split('/').some(function(a){
+      var w=norm(a.replace(/-/g,' ')).split(' ').filter(Boolean);if(!w.length)return false;
+      S.shopping.forEach(function(i){
+        var t=norm(i.text);
+        if(i.doneAt&&(!hit||i.doneAt>hit.doneAt)&&w.every(function(x){return t.indexOf(x)>=0}))hit=i;
+      });
+      return !!hit;
+    });
+    return hit;
+  }
+  function fixCard(){
+    var x=storeByName(stFix.n),ready=!syncExpected()||(db&&gotData),hits=[];
+    var card=h('div',{class:'card'},h('h3',null,'Zu '+(x?x.name:stFix.n)+' verschieben'));
+    stFix.l.forEach(function(a){
+      var i=lastBought(a),st=i&&storeById(i.store);
+      if(i&&hits.indexOf(i)<0)hits.push(i);
+      card.append(h('div',{class:'trip-i'},h('span',null,i?i.text:a.split('/')[0]),
+        h('em',null,i?new Date(i.doneAt).toLocaleDateString('de-CH',{weekday:'short',day:'numeric',month:'numeric'})+' · '+(st?st.name:'ohne Laden'):ready?'nicht gefunden':'')));
+    });
+    var go=h('button',{type:'button',class:'pri',onclick:function(){
+      var y=storeByName(stFix.n)||newStore(stFix.n,null);stFix=null;
+      hits.forEach(function(i){save('shopping',Object.assign({},i,{store:y.id}))});
+      toast(hits.length+' Artikel verschoben zu '+y.name);renderStats();
+    }},ready?'Verschieben':'Wird geladen …');
+    go.disabled=!ready||!hits.length;
+    card.append(h('div',{class:'row',style:'margin-top:8px'},go,h('button',{type:'button',onclick:function(){stFix=null;renderStats()}},'Abbrechen')));
+    return card;
+  }
   function renderStats(){
     var box=$('#st-body');
     if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
@@ -1282,6 +1323,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var bought=S.shopping.filter(function(i){return i.doneAt&&i.doneAt>=s0});
     var cs=h('div',{class:'card'},h('h3',null,'Einkauf'));
     cs.append(h('div',{class:'tiles'},tile(bought.length,'Artikel gekauft'),tile(top(bought.map(function(i){return i.text}),999).length,'verschiedene Artikel')));
+    if(stFix)box.append(fixCard());
     box.append(cs,storesCard(s0),freqCard('Wie oft gekauft',bought.map(function(i){return {t:i.text,at:i.doneAt}}),'s'));
 
     /* To-dos */
@@ -1376,7 +1418,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function goHome(){
     var a=document.activeElement;
     if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.value&&a.type!=='checkbox')return; // mitten im Schreiben
-    if((location.hash||'').indexOf('#rezept=')!==0&&location.hash!=='#einkauf')location.replace('#einkauf');
+    if((location.hash||'').search(/^#(rezept|laden)=/)<0&&location.hash!=='#einkauf')location.replace('#einkauf');
   }
   window.addEventListener('hashchange',function(){hiddenAt=0});
   document.addEventListener('visibilitychange',function(){
@@ -1927,6 +1969,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     ['#r-q','#r-sort'].forEach(function(id){$(id).addEventListener(id==='#r-q'?'input':'change',renderRecipes)});
     renderRecipes();
     importHash();window.addEventListener('hashchange',importHash);
+    fixHash();window.addEventListener('hashchange',fixHash);
   }
 
   /* ---------- Einstellungen ---------- */
