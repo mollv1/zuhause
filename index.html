@@ -284,6 +284,14 @@ details.rcp li.it{padding:9px 2px}
 .st-info{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 .st-info span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-info em{font-style:normal;color:var(--mut);font-size:14px;white-space:nowrap}
+.st-info .st-name{flex:1;min-width:0;min-height:44px;padding:0;background:none;border:none;color:var(--ink);font:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trips{padding:4px 0 12px 12px;border-bottom:1px solid var(--line)}
+.trip,.trip-i{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0;background:none;border:none;color:var(--ink);font:inherit;text-align:left}
+.trip span,.trip-i span{flex:1;min-width:0}
+.trip em,.trip-i em{font-style:normal;color:var(--mut);font-size:14px}
+.trip[aria-expanded=true]{font-weight:600}
+.trip-i input{flex:none;width:20px;height:20px;margin:0}
+.trips input[type=text]{width:100%;margin:10px 0}
 .st-ed{margin:6px 0 12px}
 .st-ed input{width:100%}
 .st-ed .ed{flex-wrap:nowrap;margin-top:8px}
@@ -1214,11 +1222,49 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     function n(x){return Object.keys(days[x.id]||{}).length}
     S.stores.slice().sort(function(p,q){return n(q)-n(p)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
       if(x.id===stEdit){card.append(editorStore(x));return}
-      card.append(h('div',{class:'st-info'},h('span',null,x.name),h('em',null,n(x)+(n(x)===1?' Einkauf':' Einkäufe')),
+      card.append(h('div',{class:'st-info'},h('button',{type:'button',class:'st-name','aria-expanded':String(stOpen===x.id),onclick:function(){stOpen=stOpen===x.id?'':x.id;stTrip={k:'',off:{}};renderStats()}},x.name),h('em',null,n(x)+(n(x)===1?' Einkauf':' Einkäufe')),
         h('button',{type:'button',class:'st-pen','aria-label':x.name+' bearbeiten',onclick:function(){if(document.activeElement)document.activeElement.blur();stEdit=x.id;renderStats()}},'✎')));
+      if(stOpen===x.id)card.append(tripsBox(x,s0));
     });
-    card.append(h('p',{class:'hint',style:'margin-bottom:0'},S.stores.length?'Zählt Tage, an denen dort etwas abgehakt wurde.':'Noch kein Laden gespeichert.'));
+    card.append(h('p',{class:'hint',style:'margin-bottom:0'},S.stores.length?'Zählt Tage, an denen dort etwas abgehakt wurde. Antippen zeigt die Einkäufe.':'Noch kein Laden gespeichert.'));
     return card;
+  }
+  /* Einkäufe eines Ladens zum Aufklappen. Falsch zugeordnete Artikel lassen sich in einen anderen Laden verschieben.
+     Nach 15 Minuten ohne Abhaken beginnt ein neuer Einkauf. */
+  function tripsBox(x,s0){
+    var trips=[],box=h('div',{class:'trips'});
+    S.shopping.filter(function(i){return i.store===x.id&&i.doneAt&&i.doneAt>=s0}).sort(function(a,b){return a.doneAt-b.doneAt}).forEach(function(i){
+      var t=trips[trips.length-1];
+      if(t&&i.doneAt-t[t.length-1].doneAt<9e5)t.push(i);else trips.push([i]);
+    });
+    if(!trips.length)box.append(h('p',{class:'hint'},'Noch nichts abgehakt.'));
+    function hm(ts){return new Date(ts).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}
+    trips.reverse().slice(0,20).forEach(function(t){
+      var k=t[0].id,on=stTrip.k===k;
+      box.append(h('button',{type:'button',class:'trip','aria-expanded':String(on),onclick:function(){stTrip={k:on?'':k,off:{}};renderStats()}},
+        h('span',null,new Date(t[0].doneAt).toLocaleDateString('de-CH',{weekday:'short',day:'numeric',month:'numeric'})+', '+hm(t[0].doneAt)),h('em',null,t.length+' Artikel')));
+      if(!on)return;
+      t.forEach(function(i){
+        var c=h('input',{type:'checkbox',onchange:function(){stTrip.off[i.id]=!c.checked}});c.checked=!stTrip.off[i.id];
+        box.append(h('label',{class:'trip-i'},c,h('span',null,i.text),h('em',null,hm(i.doneAt))));
+      });
+      function move(id){
+        var l=t.filter(function(i){return !stTrip.off[i.id]});
+        if(!l.length){toast('Kein Artikel ausgewählt');return}
+        stTrip={k:'',off:{}};
+        l.forEach(function(i){save('shopping',Object.assign({},i,{store:id}))});
+        toast(l.length+' Artikel verschoben zu '+storeById(id).name);renderStats();
+      }
+      var inp=h('input',{type:'text',maxlength:'40',placeholder:'Anderer Laden',autocomplete:'off',enterkeyhint:'done','aria-label':'Anderer Laden'});
+      inp.addEventListener('keydown',function(e){
+        var n=inp.value.trim();if(e.key!=='Enter'||!n)return;
+        if(t.every(function(i){return stTrip.off[i.id]})){toast('Kein Artikel ausgewählt');return}
+        inp.blur();var y=storeByName(n)||newStore(n,null);move(y.id);
+      });
+      box.append(h('p',{class:'hint'},'Falscher Laden? Ausgewähltes verschieben zu:'),
+        h('div',{class:'chips'},S.stores.filter(function(y){return y.id!==x.id}).map(function(y){return h('button',{type:'button',class:'chip',onclick:function(){move(y.id)}},y.name)})),inp);
+    });
+    return box;
   }
   function renderStats(){
     var box=$('#st-body');
@@ -1297,7 +1343,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     placeAdd();
   }
   function collapse(){
-    shiftId=null;daysAt.id=null;tipId=null;openK={};showAll={s:false,t:false};
+    stOpen='';stTrip={k:'',off:{}};shiftId=null;daysAt.id=null;tipId=null;openK={};showAll={s:false,t:false};
     if(editing&&!dirty(document.querySelector('li.edit'))){
       var a=document.activeElement;if(a&&a.closest('li.edit'))a.blur();
       editing=null;
@@ -1399,7 +1445,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   $('#rem').addEventListener('click',function(){location.hash='#todos'});
 
   /* ---------- Läden und Standort ---------- */
-  var STK='zuhause-store-v2',SS={cur:'',last:'',act:0,fresh:''},SESSION=2*3600*1000,stEdit='',ask=null,locating=0;
+  var STK='zuhause-store-v2',SS={cur:'',last:'',act:0,fresh:''},SESSION=2*3600*1000,stEdit='',stOpen='',stTrip={k:'',off:{}},ask=null,locating=0;
   try{var ss0=JSON.parse(localStorage.getItem(STK)||'null');if(ss0)SS=Object.assign(SS,ss0)}catch(e){}
   function saveSS(){try{localStorage.setItem(STK,JSON.stringify(SS))}catch(e){}}
   function activeStore(){return SS.cur&&Date.now()-SS.act<SESSION&&storeById(SS.cur)?SS.cur:''}
@@ -1418,25 +1464,61 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
         if(c===1){fail&&fail('denied');return}
         if(last){fail&&fail(c===3?'timeout':'fail');return}
         go(!hi,true);
-      },{enableHighAccuracy:hi,timeout:hi?20000:12000,maximumAge:60000});
+      },{enableHighAccuracy:hi,timeout:12000,maximumAge:10000});
     }
-    go(false,false);
+    go(true,false); // genau zuerst, sonst sind Läden nebeneinander nicht zu unterscheiden
   }
-  function findShopName(lat,lng,done){
-    var q='[out:json][timeout:8];(node(around:70,'+lat+','+lng+')[shop][name];way(around:70,'+lat+','+lng+')[shop][name];);out tags center 15;';
+  /* Abstand in Metern zu einem Umriss aus der Karte, 0 wenn man darin steht. */
+  function distShape(lat,lng,pts){
+    var k=111320,m=k*Math.cos(lat*Math.PI/180),best=1e9,inside=false;
+    var P=pts.map(function(g){return [(g.lon-lng)*m,(g.lat-lat)*k]});
+    for(var i=1;i<P.length;i++){
+      var a=P[i-1],b=P[i],dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/l)):0;
+      best=Math.min(best,Math.hypot(a[0]+t*dx,a[1]+t*dy));
+      if((a[1]>0)!==(b[1]>0)&&0<a[0]-a[1]*dx/dy)inside=!inside;
+    }
+    return inside?0:best;
+  }
+  var MAIN=/^(supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store)$/;
+  /* Alle Läden der Karte im Umkreis von 120 m: [{n,d,main}]. null, wenn die Karte nicht antwortet. */
+  function findShops(lat,lng,done){
+    var at='(around:120,'+lat+','+lng+')[shop][name];';
+    var q='[out:json][timeout:8];(node'+at+'way'+at+'relation'+at+');out geom 80;';
     if(typeof fetch!=='function'){done(null);return}
     var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){ctl&&ctl.abort()},7000);
     fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl?ctl.signal:undefined})
       .then(function(r){return r.json()}).then(function(j){
-        clearTimeout(tm);var best=null,bd=1e9;
-        (j.elements||[]).forEach(function(e){
-          var la=e.lat||(e.center&&e.center.lat),lo=e.lon||(e.center&&e.center.lon);if(la==null)return;
-          var dd=dist(lat,lng,la,lo),t=e.tags||{};
-          if(/supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store/.test(t.shop||''))dd-=40;
-          if(dd<bd){bd=dd;best=t.name}
-        });
-        done(best);
+        clearTimeout(tm);
+        done((j.elements||[]).map(function(e){
+          var d=1e9;
+          if(e.lat!=null)d=Math.max(0,dist(lat,lng,e.lat,e.lon)-15); // Punkt mitten im Laden
+          else if(e.geometry)d=distShape(lat,lng,e.geometry);
+          else (e.members||[]).forEach(function(m){if(m.geometry&&m.role!=='inner')d=Math.min(d,distShape(lat,lng,m.geometry))});
+          return {n:e.tags.name,d:d,main:MAIN.test(e.tags.shop||'')};
+        }));
       }).catch(function(){clearTimeout(tm);done(null)});
+  }
+  function words(t){return String(t).toLowerCase().split(/[^a-z0-9äöüàéèêâçœ]+/).filter(Boolean)}
+  /* Wählt den Laden, bei dem man steht: {x: gespeicherter Laden} oder {n: Name aus der Karte} oder null.
+     Gespeicherte Läden bekommen den Ort aus der Karte, wenn sie dort zu finden sind («Migros» passt zu «Migros Bälliz»).
+     Wer eben in einem Laden fertig eingekauft hat, ist beim nächsten Start eher im Laden daneben. */
+  function chooseStore(lat,lng,stores,shops,ended){
+    var NEAR=80,c=[],used={};
+    stores.forEach(function(x){
+      if(x.lat==null)return;
+      var own=dist(lat,lng,x.lat,x.lng),w=words(x.name),hit=null,hl=0;
+      if(own<=300)(shops||[]).forEach(function(s){
+        var sw=words(s.n);
+        if(!sw.length||!sw.every(function(t){return w.indexOf(t)>=0}))return;
+        if(sw.length>hl||(sw.length===hl&&s.d<hit.d)){hit=s;hl=sw.length}
+      });
+      if(hit)used[hit.n.toLowerCase()]=1;
+      c.push({x:x,d:hit?hit.d:own,p:x.id===ended?60:0});
+    });
+    (shops||[]).forEach(function(s){
+      if(!used[s.n.toLowerCase()])c.push({n:s.n,d:s.d,p:s.main?0:80});
+    });
+    return c.filter(function(o){return o.d<=NEAR}).sort(function(a,b){return a.d+a.p-b.d-b.p||(b.x?1:0)-(a.x?1:0)})[0]||null;
   }
   function beginAt(x,fresh){
     var old=SS.cur!==x.id&&SS.fresh===SS.cur?storeById(SS.fresh):null;
@@ -1448,17 +1530,15 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(old)remove('stores',old.id);
     toast('Einkauf bei '+x.name);tellShopping(x.name);renderStores();renderShop();
   }
-  /* Startet beim gespeicherten Laden in der Nähe, sonst beim Laden, den die Karte erkennt. Erst wenn beides nichts bringt, fragt die App nach. */
+  /* Startet beim nächstgelegenen Laden, gespeichert oder aus der Karte. Erst wenn beides nichts bringt, fragt die App nach. */
   function startShopping(){
     var run=locating=Date.now();renderStores();
     getPos(function(c){
       if(locating!==run)return;
-      var best=null,bd=1e9;
-      S.stores.forEach(function(x){if(x.lat==null)return;var dd=dist(c.latitude,c.longitude,x.lat,x.lng);if(dd<bd){bd=dd;best=x}});
-      if(best&&bd<=150){beginAt(best);return}
-      findShopName(c.latitude,c.longitude,function(n){
+      findShops(c.latitude,c.longitude,function(shops){
         if(locating!==run)return;
-        if(n)startNamed(n,c,true);else askStore(c);
+        var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'');
+        if(!b)askStore(c);else if(b.x)beginAt(b.x);else startNamed(b.n,c,true);
       });
     },function(){if(locating===run)askStore(null)});
   }
@@ -1494,8 +1574,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     n=n.trim().slice(0,40);
     var x=storeByName(n);
     if(x){pickStore(x,pos);return}
-    x={id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n,lat:pos?pos.latitude:null,lng:pos?pos.longitude:null,by:me,ts:Date.now()};
-    save('stores',x);beginAt(x,fresh);
+    beginAt(newStore(n,pos),fresh);
+  }
+  function newStore(n,pos){
+    var x={id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n.slice(0,40),lat:pos?pos.latitude:null,lng:pos?pos.longitude:null,by:me,ts:Date.now()};
+    save('stores',x);return x;
   }
   function pickStore(x,pos){
     if(pos&&x.lat==null){x=Object.assign({},x,{lat:pos.latitude,lng:pos.longitude});save('stores',x)} // ohne Standort angelegt
@@ -1510,7 +1593,10 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       await ghStart(ghTok);
     }catch(e){SS.told=old||0;saveSS()}
   }
-  function endShopping(){SS.cur='';SS.fresh='';ask=null;saveSS();toast('Einkauf beendet');renderStores();renderShop()}
+  function endShopping(){
+    var a=activeStore();
+    if(a&&S.shopping.some(function(i){return i.store===a&&i.doneAt>Date.now()-SESSION})){SS.ended=a;SS.endAt=Date.now()}
+    SS.cur='';SS.fresh='';ask=null;saveSS();toast('Einkauf beendet');renderStores();renderShop()}
   function renderStores(){
     var lbl=$('#st-lbl');if(!lbl)return;
     var a=activeStore(),x=a&&storeById(a);
