@@ -329,11 +329,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 #s-chips,#s-sug{gap:4px}
 #s-chips .chip,#s-sug .chip{font-size:13.5px;padding:5px 11px}
 /* Symbole der Artikel */
-.ico{display:inline-grid;place-items:center;width:28px;height:28px;font-size:22px;line-height:1;font-weight:400;text-decoration:none}
-.ico svg{width:26px;height:26px}
-.ico.abc{border-radius:50%;background:var(--acc2);color:var(--qink);font-size:14px;font-weight:700}
+.ico{display:inline-grid;place-items:center;width:28px;height:28px;line-height:1;color:var(--qink)}
+.ico svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico.abc{width:26px;height:26px;margin:0 1px;border-radius:50%;border:1.800px solid currentColor;font-size:13px;font-weight:600}
 .icob{flex:none;border:none;background:none;padding:8px 4px;margin:-8px -4px;line-height:1}
-.chip .ico{width:18px;height:18px;font-size:15px;margin-right:5px;vertical-align:top}
+.chip .ico{width:18px;height:18px;margin-right:5px;vertical-align:top}
 .chip .ico svg{width:18px;height:18px}
 .s-in{position:relative;flex:1;min-width:0;display:block}
 #s-ico{position:absolute;left:7px;top:9px;pointer-events:none}
@@ -738,15 +738,13 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* ---------- Symbole ----------
      icons.js schlägt zum Namen eines vor, sonst zählt der Anfangsbuchstabe. Von Hand gewählte liegen in der Sammlung «icons»
      und gelten für den Artikelnamen, also auch beim nächsten Mal und für beide. */
-  var ICO=window.ZH_ICONS||{guess:function(){return ''},show:function(e){return e},pick:[]};
+  var ICO=window.ZH_ICONS||{guess:function(){return ''},svg:function(){return ''},pick:[]};
   function iconId(text){return 'i-'+Array.from(String(text).toLowerCase().trim()).slice(0,80).join('').replace(/[\/%]/g,'_')}
-  function iconOf(text){var id=iconId(text),o=S.icons.find(function(x){return x.id===id});return o&&o.icon||ICO.guess(text)||'abc'}
+  function iconOf(text){var id=iconId(text),o=S.icons.find(function(x){return x.id===id});return o&&(o.icon==='abc'||ICO.svg(o.icon))&&o.icon||ICO.guess(text)||'abc'}
   function letter(text){var m=String(text).match(/[\p{L}\p{N}]/u);return (m?m[0]:'?').toUpperCase()}
   function iconEl(v,text){
     if(v==='abc')return h('span',{class:'ico abc','aria-hidden':'true'},letter(text));
-    if(v!=='karton')return h('span',{class:'ico','aria-hidden':'true'},ICO.show(v));
-    var s=h('span',{class:'ico','aria-hidden':'true'});
-    s.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 9l3-5h6l3 5v12.500H6z" fill="#fff" stroke="#8a94b8" stroke-width="1" stroke-linejoin="round"/><path d="M9 4h6l3 5H6z" fill="#4f8fe0"/><path d="M9 2h6v2H9z" fill="#2f6cc0"/><path d="M6 17h12v4.500H6z" fill="#4f8fe0"/><path d="M12 10.500c2.300 1.600 2.300 4 0 5.500-2.300-1.500-2.300-3.900 0-5.500z" fill="#d9a441"/></svg>';
+    var s=h('span',{class:'ico','aria-hidden':'true'});s.innerHTML=ICO.svg(v);
     return s;
   }
   function chipIcon(text){var v=iconOf(text);return v==='abc'?null:iconEl(v,text)}
@@ -761,18 +759,13 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function iconPicker(i){
     var id=iconId(i.text),own=S.icons.some(function(x){return x.id===id}),now=iconOf(i.text),auto=ICO.guess(i.text)||'abc';
     function b(v,on,label,txt){return h('button',{type:'button',class:'ipick'+(on?' on':'')+(txt?' wide':''),'aria-label':label,'aria-pressed':String(!!on),onclick:function(){setIcon(i.text,txt==='Automatisch'?'':v)}},iconEl(v,i.text),txt)}
-    var inp=h('input',{type:'text',placeholder:'Eigenes Emoji','aria-label':'Eigenes Emoji',autocomplete:'off',enterkeyhint:'done'});
-    inp.addEventListener('input',function(){
-      var m=inp.value.match(/\p{RI}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}[\p{EMod}\uFE0F]*(?:\u200D\p{Extended_Pictographic}[\p{EMod}\uFE0F]*)*/u);
-      if(m)setIcon(i.text,m[0]);
-    });
-    var grid=h('div',{class:'igrid',onscroll:function(){pickTop=grid.scrollTop}},ICO.pick.map(function(v){return b(v,own&&v===now,v==='karton'?'Getränkekarton':v)}));
+    var grid=h('div',{class:'igrid',onscroll:function(){pickTop=grid.scrollTop}},ICO.pick.map(function(v){return b(v,own&&v===now,v)}));
     requestAnimationFrame(function(){grid.scrollTop=pickTop});
     return h('li',{class:'it edit'},h('div',{style:'width:100%'},
       h('b',null,'Symbol für '+i.text),
       h('div',{class:'ed'},b(auto,!own,'Automatisch','Automatisch'),auto==='abc'?null:b('abc',own&&now==='abc','Buchstabe','Buchstabe')),
       grid,
-      h('div',{class:'ed',style:'flex-wrap:nowrap'},inp,h('button',{onclick:function(){editing=null;renderShop()}},'Abbrechen'))));
+      h('div',{class:'ed'},h('button',{onclick:function(){editing=null;renderShop()}},'Abbrechen'))));
   }
   function editorShop(i){
     if(editing.icon)return iconPicker(i);
