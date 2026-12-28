@@ -295,6 +295,8 @@ details.rcp li.it{padding:9px 2px}
 .trips input[type=text]{width:100%;margin:10px 0}
 .st-ed{margin:6px 0 12px}
 .st-ed input{width:100%}
+.st-place .hint{margin:8px 0 0}
+.st-place a{text-decoration:none}
 .st-ed .ed{flex-wrap:nowrap;margin-top:8px}
 .st-ed .ed button{flex:1 1 auto;padding:10px 6px;white-space:nowrap}
 @media (max-width:350px){.st-ed .ed{gap:6px}.st-ed .ed button{font-size:14px;padding:10px 4px}}
@@ -1550,19 +1552,23 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       }).catch(function(){clearTimeout(tm);done(null)});
   }
   function words(t){return String(t).toLowerCase().split(/[^a-z0-9äöüàéèêâçœ]+/).filter(Boolean)}
+  /* Der Laden der Karte, der zum gespeicherten Namen passt: möglichst viele gleiche Wörter, dann der nächste. */
+  function shopFor(x,shops){
+    var w=words(x.name),hit=null,hl=0;
+    (shops||[]).forEach(function(s){
+      var sw=words(s.n);
+      if(!sw.length||!sw.every(function(t){return w.indexOf(t)>=0}))return;
+      if(sw.length>hl||(sw.length===hl&&s.d<hit.d)){hit=s;hl=sw.length}
+    });
+    return hit;
+  }
   /* Wählt den Laden, bei dem man steht: {x: gespeicherter Laden} oder {n: Name aus der Karte} oder null.
      Gespeicherte Läden bekommen den Ort aus der Karte, wenn sie dort zu finden sind («Migros» passt zu «Migros Bälliz»).
      Wer eben in einem Laden fertig eingekauft hat, ist beim nächsten Start eher im Laden daneben. */
   function chooseStore(lat,lng,stores,shops,ended){
     var NEAR=80,c=[],used={};
     stores.forEach(function(x){
-      if(x.lat==null)return;
-      var own=dist(lat,lng,x.lat,x.lng),w=words(x.name),hit=null,hl=0;
-      if(own<=300)(shops||[]).forEach(function(s){
-        var sw=words(s.n);
-        if(!sw.length||!sw.every(function(t){return w.indexOf(t)>=0}))return;
-        if(sw.length>hl||(sw.length===hl&&s.d<hit.d)){hit=s;hl=sw.length}
-      });
+      var own=x.lat==null?1e9:dist(lat,lng,x.lat,x.lng),hit=x.lat==null||own<=300?shopFor(x,shops):null; // ohne Standort zählt nur die Karte
       if(hit)used[hit.n.toLowerCase()]=1;
       c.push({x:x,d:hit?hit.d:own,p:x.id===ended?60:0});
     });
@@ -1589,7 +1595,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       findShops(c.latitude,c.longitude,function(shops){
         if(locating!==run)return;
         var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'');
-        if(!b)askStore(c);else if(b.x)beginAt(b.x);else startNamed(b.n,c,true);
+        if(!b)askStore(c);else if(b.x)pickStore(b.x,c);else startNamed(b.n,c,true);
       });
     },function(){if(locating===run)askStore(null)});
   }
@@ -1723,10 +1729,34 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var del=h('button',{type:'button'},'Löschen');
     arm(del,'Löschen','Wirklich?',function(){close();remove('stores',x.id)});
     setTimeout(function(){inp.focus()},0);
-    var ed=h('div',{class:'st-ed'},inp,
+    var ed=h('div',{class:'st-ed'},inp,placeInfo(x),
       h('div',{class:'ed'},h('button',{type:'button',class:'pri',onclick:ok},'Speichern'),h('button',{type:'button',onclick:close},'Abbrechen'),del));
     ed.editFor=x.id;
     return ed;
+  }
+  /* Vergleicht den gespeicherten Standort mit der Karte. */
+  var placeSeen={};
+  function placeInfo(x){
+    var box=h('div',{class:'st-place'}),tx=h('p',{class:'hint'});box.append(tx);
+    if(x.lat==null){tx.textContent='Noch kein Standort. Er wird beim nächsten Einkauf dort gespeichert.';return box}
+    var k=x.lat+','+x.lng;
+    function show(shops){
+      if(!shops){tx.textContent='Die Karte antwortet gerade nicht.';return}
+      var s=shopFor(x,shops),n=shops.slice().sort(function(a,b){return a.d-b.d})[0];
+      function m(o){return o.d<1?'genau dort':'rund '+Math.max(5,Math.round(o.d/5)*5)+' m daneben'}
+      tx.textContent=s?(s.d<=40?'Standort passt: ':'Standort ist ungenau: ')+s.n+' liegt '+m(s)+'.':
+        n?'Kein passender Laden auf der Karte. Am nächsten: '+n.n+', '+m(n)+'.':'Auf der Karte ist hier kein Laden.';
+    }
+    if(placeSeen[k])show(placeSeen[k]);
+    else{tx.textContent='Standort wird geprüft …';findShops(x.lat,x.lng,function(r){if(r)placeSeen[k]=r;show(r)})}
+    var clr=h('button',{type:'button',class:'chip'},'Standort neu setzen');
+    arm(clr,'Standort neu setzen','Wirklich?',function(){
+      var c=storeById(x.id);if(!c)return;
+      if(document.activeElement)document.activeElement.blur();
+      save('stores',Object.assign({},c,{lat:null,lng:null}));toast('Wird beim nächsten Einkauf dort gespeichert');renderStats();
+    });
+    box.append(h('div',{class:'chips'},h('a',{class:'chip',href:'https://www.google.com/maps/search/?api=1&query='+k,target:'_blank',rel:'noopener'},'Auf Karte ansehen'),clr));
+    return box;
   }
   function buildStores(){
     $('#st-btn').addEventListener('click',function(){if(ask&&!ask.ren)closeAsk();else switchStore()});
