@@ -1,6 +1,6 @@
 /* Service Worker: macht die App offline nutzbar. Zuerst Netz, sonst Zwischenspeicher. */
-const CACHE = 'zuhause-v95';
-const SHELL = ['./', './index.html', './sync.js', './firebase-config.js', './manifest.webmanifest',
+const CACHE = 'zuhause-v96';
+const SHELL = ['./', './index.html', './sync.js', './icons.js', './firebase-config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

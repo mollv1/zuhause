@@ -16,6 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="firebase-config.js"></script>
 <script src="sync.js"></script>
+<script src="icons.js"></script>
 <style>
 :root{--bg:#f3f0e6;--card:#fff;--ink:#0e1a4a;--mut:#5d678f;--line:#e6e0cd;--acc:#1f3fa6;--acc2:#e6ebfb;--gold:#c8a02a;--gold2:#fbf2d3;--goldink:#8a6d12;--on-acc:#fff;--warn:#b4412c;--warn2:#fbeae4;--hdr:#18307f;--chk:#1f3fa6;--qink:#1f3fa6;--shadow:0 1px 2px rgba(14,26,74,.06),0 6px 18px rgba(14,26,74,.07);--r:18px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#080d27;--card:#111940;--ink:#eef1ff;--mut:#9ba7d9;--line:#243066;--acc:#3d5fe0;--acc2:#1a2559;--gold:#e3bd55;--gold2:#2f2a14;--goldink:#e3bd55;--on-acc:#fff;--warn:#f08a68;--warn2:#3a221b;--hdr:#0c1442;--chk:#7d93ee;--qink:#c4d0ff;--shadow:none}}
@@ -327,6 +328,23 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 /* kompaktere Vorschläge */
 #s-chips,#s-sug{gap:4px}
 #s-chips .chip,#s-sug .chip{font-size:13.5px;padding:5px 11px}
+/* Symbole der Artikel */
+.ico{display:inline-grid;place-items:center;width:28px;height:28px;font-size:22px;line-height:1;font-weight:400;text-decoration:none}
+.ico svg{width:26px;height:26px}
+.ico.abc{border-radius:50%;background:var(--acc2);color:var(--qink);font-size:14px;font-weight:700}
+.icob{flex:none;border:none;background:none;padding:8px 4px;margin:-8px -4px;line-height:1}
+.chip .ico{width:18px;height:18px;font-size:15px;margin-right:5px;vertical-align:top}
+.chip .ico svg{width:18px;height:18px}
+.s-in{position:relative;flex:1;min-width:0;display:block}
+#s-ico{position:absolute;left:7px;top:9px;pointer-events:none}
+#s-ico[hidden]{display:none}
+.s-in.has #s-text{padding-left:39px}
+#s-list li.it:not(.edit){gap:10px}
+#s-list li.it>.ghost{padding:6px;margin-right:-4px}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;max-height:236px;overflow-y:auto;overscroll-behavior:contain;margin:6px 0}
+.ipick{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0;background:none;border:2px solid transparent}
+.ipick.wide{padding:0 12px;border:1px solid var(--line)}
+.ipick.on{border-color:var(--acc);background:var(--acc2)}
 </style>
 </head>
 <body>
@@ -350,7 +368,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   <div class="card sheet" id="s-new" data-label="Artikel hinzufügen">
     <div class="sheet-head"><b>Hinzufügen</b><button type="button" class="ghost sheet-x" aria-label="Schliessen">✕</button></div>
     <div class="row">
-      <input type="text" id="s-text" placeholder="Was fehlt?" autocomplete="off" enterkeyhint="done">
+      <span class="s-in"><span id="s-ico" hidden></span><input type="text" id="s-text" placeholder="Was fehlt?" autocomplete="off" enterkeyhint="done"></span>
       <input type="text" id="s-qty" inputmode="decimal" placeholder="Menge" aria-label="Menge" autocomplete="off" enterkeyhint="done">
       <select id="s-unit" aria-label="Einheit"></select>
       <button class="pri" id="s-add" aria-label="Hinzufügen">+</button>
@@ -492,7 +510,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     <button class="rs" id="rs-shop">Aktuelle Einkaufsliste leeren</button>
     <button class="rs" id="rs-stats">Statistik zurücksetzen</button>
     <button class="rs" id="rs-all">Alles zurücksetzen</button>
-    <p class="hint" style="margin-bottom:0">„Statistik“ löscht alles Abgehakte. „Alles“ löscht auch offene Einträge, Listen, Rezepte und Läden.</p>
+    <p class="hint" style="margin-bottom:0">„Statistik“ löscht alles Abgehakte. „Alles“ löscht auch offene Einträge, Listen, Rezepte, Läden und gewählte Symbole.</p>
   </div>
 </section>
 
@@ -544,7 +562,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   ];
   var CATNAMES=[];
   CAT.forEach(function(c){c[1]=c[1].split(',').map(function(n){return n.trim()});c[1].forEach(function(n){CATNAMES.push(n)})});
-  var S={shopping:[],todos:[],lists:[],members:[],recipes:[],stores:[],trips:[]};
+  var S={shopping:[],todos:[],lists:[],members:[],recipes:[],stores:[],trips:[],icons:[]};
   var db=null,userApi=null,me='lokal',names={},filter='mine',gotData=false,range=30;
   var LS='zuhause-v1',CS='zuhause-cur-v1';
   var cur={shopping:DEF.shopping.id,todos:DEF.todos.id};
@@ -577,7 +595,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
 
   /* ---------- lokaler Zwischenspeicher ---------- */
-  function loadLocal(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shopping=d.shopping||[];S.todos=d.todos||[];S.lists=d.lists||[];S.members=d.members||[];S.recipes=d.recipes||[];S.stores=d.stores||[];S.trips=d.trips||[]}}catch(e){}
+  function loadLocal(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shopping=d.shopping||[];S.todos=d.todos||[];S.lists=d.lists||[];S.members=d.members||[];S.recipes=d.recipes||[];S.stores=d.stores||[];S.trips=d.trips||[];S.icons=d.icons||[]}}catch(e){}
     try{var c=JSON.parse(localStorage.getItem(CS)||'null');if(c){cur.shopping=c.shopping||cur.shopping;cur.todos=c.todos||cur.todos}}catch(e){}}
   function mirror(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
   function saveCur(){try{localStorage.setItem(CS,JSON.stringify(cur))}catch(e){}}
@@ -717,7 +735,47 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function editBusy(sel){var a=document.activeElement,l=$(sel).querySelector('li.edit');
     if(editing&&l&&l.typedFor===editing)return true; // Getipptes nicht durch Neuzeichnen verlieren
     return !!(editing&&a&&$(sel).contains(a)&&/INPUT|SELECT/.test(a.tagName))}
+  /* ---------- Symbole ----------
+     icons.js schlägt zum Namen eines vor, sonst zählt der Anfangsbuchstabe. Von Hand gewählte liegen in der Sammlung «icons»
+     und gelten für den Artikelnamen, also auch beim nächsten Mal und für beide. */
+  var ICO=window.ZH_ICONS||{guess:function(){return ''},show:function(e){return e},pick:[]};
+  function iconId(text){return 'i-'+Array.from(String(text).toLowerCase().trim()).slice(0,80).join('').replace(/[\/%]/g,'_')}
+  function iconOf(text){var id=iconId(text),o=S.icons.find(function(x){return x.id===id});return o&&o.icon||ICO.guess(text)||'abc'}
+  function letter(text){var m=String(text).match(/[\p{L}\p{N}]/u);return (m?m[0]:'?').toUpperCase()}
+  function iconEl(v,text){
+    if(v==='abc')return h('span',{class:'ico abc','aria-hidden':'true'},letter(text));
+    if(v!=='karton')return h('span',{class:'ico','aria-hidden':'true'},ICO.show(v));
+    var s=h('span',{class:'ico','aria-hidden':'true'});
+    s.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 9l3-5h6l3 5v12.500H6z" fill="#fff" stroke="#8a94b8" stroke-width="1" stroke-linejoin="round"/><path d="M9 4h6l3 5H6z" fill="#4f8fe0"/><path d="M9 2h6v2H9z" fill="#2f6cc0"/><path d="M6 17h12v4.500H6z" fill="#4f8fe0"/><path d="M12 10.500c2.300 1.600 2.300 4 0 5.500-2.300-1.500-2.300-3.900 0-5.500z" fill="#d9a441"/></svg>';
+    return s;
+  }
+  function chipIcon(text){var v=iconOf(text);return v==='abc'?null:iconEl(v,text)}
+  function setIcon(text,v){
+    var id=iconId(text);editing=null;
+    if(document.activeElement&&document.activeElement.closest('li.edit'))document.activeElement.blur();
+    if(v)save('icons',{id:id,icon:v,ts:Date.now(),by:me});
+    else if(S.icons.some(function(x){return x.id===id}))remove('icons',id);
+    else renderShop();
+  }
+  var pickTop=0;
+  function iconPicker(i){
+    var id=iconId(i.text),own=S.icons.some(function(x){return x.id===id}),now=iconOf(i.text),auto=ICO.guess(i.text)||'abc';
+    function b(v,on,label,txt){return h('button',{type:'button',class:'ipick'+(on?' on':'')+(txt?' wide':''),'aria-label':label,'aria-pressed':String(!!on),onclick:function(){setIcon(i.text,txt==='Automatisch'?'':v)}},iconEl(v,i.text),txt)}
+    var inp=h('input',{type:'text',placeholder:'Eigenes Emoji','aria-label':'Eigenes Emoji',autocomplete:'off',enterkeyhint:'done'});
+    inp.addEventListener('input',function(){
+      var m=inp.value.match(/\p{RI}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}[\p{EMod}\uFE0F]*(?:\u200D\p{Extended_Pictographic}[\p{EMod}\uFE0F]*)*/u);
+      if(m)setIcon(i.text,m[0]);
+    });
+    var grid=h('div',{class:'igrid',onscroll:function(){pickTop=grid.scrollTop}},ICO.pick.map(function(v){return b(v,own&&v===now,v==='karton'?'Getränkekarton':v)}));
+    requestAnimationFrame(function(){grid.scrollTop=pickTop});
+    return h('li',{class:'it edit'},h('div',{style:'width:100%'},
+      h('b',null,'Symbol für '+i.text),
+      h('div',{class:'ed'},b(auto,!own,'Automatisch','Automatisch'),auto==='abc'?null:b('abc',own&&now==='abc','Buchstabe','Buchstabe')),
+      grid,
+      h('div',{class:'ed',style:'flex-wrap:nowrap'},inp,h('button',{onclick:function(){editing=null;renderShop()}},'Abbrechen'))));
+  }
   function editorShop(i){
+    if(editing.icon)return iconPicker(i);
     var t=h('input',{type:'text',maxlength:'80','aria-label':'Artikel'});t.value=i.text;
     var q=h('input',{type:'text',inputmode:'decimal',placeholder:'Menge','aria-label':'Menge',style:'width:96px;flex:none'});q.value=i.qty!=null?String(i.qty).replace('.',','):'';
     var u=h('select',{'aria-label':'Einheit'});fillUnits(u);u.value=i.unit||'';
@@ -754,14 +812,15 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       }).slice(0,6);
   }
   function updateSug(){
-    var t=curToken(),box=$('#s-sug');box.replaceChildren();
+    var t=curToken(),box=$('#s-sug'),pv=$('#s-ico'),nm=parseInline(t.tok).text;box.replaceChildren();
+    pv.hidden=!nm;pv.parentNode.classList.toggle('has',!!nm);pv.replaceChildren(nm?iconEl(iconOf(nm),nm):'');
     var list=t.tok?sugFor(t.tok).filter(function(o){return o.l.toLowerCase()!==t.tok.toLowerCase()}):[];
     box.hidden=!list.length;$('#s-rec').hidden=!!t.tok;
     list.forEach(function(o){
       box.append(h('button',{class:'chip',onclick:function(){
         var c=curToken(),inp=$('#s-text');
         if(!c.more){inp.value=o.l;updateSug();$('#s-qty').focus()}else{inp.value=c.head+' '+o.l+', ';inp.focus();updateSug()}
-      }},o.l));
+      }},chipIcon(o.l),o.l));
     });
   }
   function buildCat(){
@@ -772,7 +831,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     CAT.forEach(function(c){
       box.append(h('h3',null,c[0]),h('div',{class:'chips',style:'margin-top:6px'},c[1].map(function(n){
         var has=!!open[n.toLowerCase()];
-        return h('button',{class:'chip'+(has?' has':''),onclick:function(){if(has)return;$('#s-text').value=n;box.hidden=true;$('#s-cat-t').textContent='Katalog';$('#s-qty').focus()}},(has?'✓ ':'')+n);
+        return h('button',{class:'chip'+(has?' has':''),onclick:function(){if(has)return;$('#s-text').value=n;box.hidden=true;$('#s-cat-t').textContent='Katalog';$('#s-qty').focus()}},has?'✓ ':null,chipIcon(n),n);
       })));
     });
     box.scrollTop=top;
@@ -950,6 +1009,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
           if(nd&&prefs.autoHide){up.archived=true;toast('Abgehakt',function(){save('shopping',Object.assign({},i,{done:false,doneAt:null,archived:false}))},4000)}
           save('shopping',up);
         }},'✓'),
+        h('button',{class:'icob','aria-label':'Symbol von '+i.text+' ändern',onclick:function(){pickTop=0;editing={coll:'shopping',id:i.id,icon:true};renderShop();var l=document.querySelector('#s-list li.edit');if(l)l.scrollIntoView({block:'center'})}},iconEl(iconOf(i.text),i.text)),
         h('div',{class:'tx'},i.qty!=null?h('b',{class:'q'},fmtQty(i.qty,i.unit)+' '):null,i.text),
         h('button',{class:'ghost','aria-label':'Bearbeiten',onclick:function(){editing={coll:'shopping',id:i.id};renderShop()}},'✎'),
         h('button',{class:'ghost','aria-label':'Entfernen',onclick:function(){remove('shopping',i.id)}},'✕')));
@@ -967,7 +1027,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     due.forEach(function(o){dc.append(h('button',{class:'chip',onclick:function(){if(addItem(o.l,null,''))toast(o.l+' ist auf der Liste')}},'+ '+o.l))});
     rec=rec.filter(function(t){return !due.some(function(o){return o.l.toLowerCase()===t.toLowerCase()})}).slice(0,8);
     var c=$('#s-chips');c.replaceChildren();
-    rec.forEach(function(s){c.append(h('button',{class:'chip',onclick:function(){$('#s-text').value=s;updateSug();$('#s-qty').focus()}},s))});
+    rec.forEach(function(s){c.append(h('button',{class:'chip',onclick:function(){$('#s-text').value=s;updateSug();$('#s-qty').focus()}},chipIcon(s),s))});
     $('#s-rec-h').textContent=rec.length?'Zuletzt gekauft':'Zuletzt gekaufte Artikel erscheinen hier.';
     updateSug();buildCat();
   }
@@ -2066,7 +2126,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     $('#lnk').value=location.href.split('#')[0];
     $('#lnk-copy').addEventListener('click',function(){copyText($('#lnk').value,'Link kopiert')});
     $('#bk-copy').addEventListener('click',function(){
-      copyText(JSON.stringify({v:1,shopping:S.shopping,todos:S.todos,lists:S.lists,recipes:S.recipes,stores:S.stores}),'Sicherung kopiert');
+      copyText(JSON.stringify({v:1,shopping:S.shopping,todos:S.todos,lists:S.lists,recipes:S.recipes,stores:S.stores,icons:S.icons}),'Sicherung kopiert');
     });
     $('#bk-restore').addEventListener('click',function(){
       var box=$('#bk-area');box.replaceChildren();delete box.dataset.dirty;
@@ -2078,6 +2138,9 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
             (Array.isArray(d[c])?d[c]:[]).slice(0,5000).forEach(function(x){
               if(x&&typeof x.id==='string'&&x.id.length<40&&(c==='lists'?typeof x.name==='string':typeof x.text==='string')){if(c==='todos'){x.owner=me;if(x.doneBy)x.doneBy=me}else if(x.by)x.by=me;save(c,x);n++}
             });
+          });
+          (Array.isArray(d.icons)?d.icons:[]).slice(0,5000).forEach(function(x){
+            if(x&&typeof x.id==='string'&&/^i-[^\/]+$/.test(x.id)&&typeof x.icon==='string'&&x.icon.length<40){save('icons',{id:x.id,icon:x.icon,ts:Date.now(),by:me});n++}
           });
           box.replaceChildren();toast(n+' Einträge eingelesen');
         }catch(e){toast('Das ist keine gültige Sicherung')}
@@ -2096,7 +2159,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       toast('Statistik zurückgesetzt ('+(a+b)+' Einträge)');
     });
     arm($('#rs-all'),'Alles zurücksetzen','Wirklich ALLES löschen? Nochmal tippen',async function(){
-      await wipe('shopping',function(){return true});await wipe('todos',function(){return true});await wipe('lists',function(){return true});await wipe('recipes',function(){return true});await wipe('stores',function(){return true});
+      await wipe('shopping',function(){return true});await wipe('todos',function(){return true});await wipe('lists',function(){return true});await wipe('recipes',function(){return true});await wipe('stores',function(){return true});await wipe('icons',function(){return true});
       cur.shopping=DEF.shopping.id;cur.todos=DEF.todos.id;saveCur();panel.shopping=panel.todos=null;
       buildPanel('shopping');buildPanel('todos');render();toast('Alles zurückgesetzt');
     });
@@ -2232,12 +2295,12 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];gotData=false;clearTimeout(loadT);
       if(!u){
         acct=null;db=null;me='lokal';
-        S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];S.trips=[];mirror();render();renderAcct();ghTok='';ghRender();
+        S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];S.trips=[];S.icons=[];mirror();render();renderAcct();ghTok='';ghRender();
         showAuth(true);setSync('Nicht angemeldet');return;
       }
       acct=u;me=u.uid;db=Z.db;pnSent=false;setTimeout(pnRefresh,500);showAuth(false);setSync('Verbinde …');
       loadT=setTimeout(function(){if(!gotData)setSync('Offline: lokale Ansicht')},10000);
-      sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');sub('trips');
+      sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');sub('trips');sub('icons');
       ghTok='';ghRender();
       unsubs.push(db.collection('config').onSnapshot(function(snap){
         ghTok='';snap.docs.forEach(function(d){if(d.id==='github')ghTok=d.data().token||''});ghRender();
