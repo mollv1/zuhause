@@ -777,26 +777,53 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     });
     box.scrollTop=top;
   }
-  /* Reihenfolge aus dem Abhaken lernen */
+  /* Reihenfolge aus dem Abhaken lernen.
+     Gezählt wird je zwei Artikel, welcher meistens zuerst abgehakt wird. So verschiebt ein einzelner Fehler nichts,
+     und kleine oder aufgeteilte Einkäufe sagen nur etwas über die Artikel, die darin vorkommen. */
+  var learned={k:'',o:null};
   function learnOrder(){
     var os=orderStore(),ticks=S.shopping.filter(function(i){return i.doneAt&&inList('shopping',i)&&(!os||i.store===os)}).sort(function(a,b){return a.doneAt-b.doneAt});
-    /* Wer zusammen einkauft, geht getrennte Wege: Jede Person zählt als eigene Runde. */
+    function key(s){return String(s).toLowerCase().trim()}
+    var sig=ticks.map(function(i){return key(i.text)+'|'+i.doneAt+'|'+(i.doneBy||'')}).join('\n');
+    if(learned.o&&learned.k===sig)return learned.o;
+    /* Beide Personen zählen gleich viel. Wer zusammen einkauft, geht aber getrennte Wege: Jede Person ist eine eigene Runde. */
     var trips=[],run={};
     ticks.forEach(function(i){
       var k=i.doneBy||'',t=run[k];
       if(!t||i.doneAt-t[t.length-1].doneAt>30*60*1000)trips.push(t=run[k]=[]);
       t.push(i);
     });
-    var item={};
+    var id=new Map(),avg=[],cnt=[],win=[];
     trips.forEach(function(t){
-      if(t.length<4)return;
-      t.forEach(function(i,k){
-        var n=String(i.text).toLowerCase().trim();
-        (item[n]=item[n]||{s:0,n:0});item[n].s+=k/(t.length-1);item[n].n++;
+      if(t.length<2)return;
+      var seen=t.map(function(i,k){
+        var n=key(i.text),x=id.get(n);
+        if(x==null){id.set(n,x=avg.length);avg.push(0);cnt.push(0);win.push([])}
+        avg[x]+=k/(t.length-1);cnt[x]++;return x;
       });
+      seen.forEach(function(x,k){for(var j=k+1;j<seen.length;j++)if(seen[j]!==x)win[x][seen[j]]=(win[x][seen[j]]||0)+1});
     });
-    /* 0 = wird früh abgehakt, 1 = spät. Unbekannte Artikel stehen in der Mitte. */
-    return {item:function(text){var o=item[String(text).toLowerCase().trim()]||{s:0,n:0};return (o.s+.5)/(o.n+1)}};
+    var n=avg.length,x,y,z,p=[];
+    for(x=0;x<n;x++){avg[x]/=cnt[x];p[x]=[];for(y=0;y<n;y++)p[x][y]=Math.max(0,(win[x][y]||0)-(win[y][x]||0))}
+    /* Auch über Zwischenartikel vergleichen (Schulze-Methode): Brot vor Reis und Reis vor Seife heisst Brot vor Seife. */
+    for(z=0;z<n;z++)for(x=0;x<n;x++){var v=p[x][z];if(v&&x!==z)for(y=0;y<n;y++){var w=Math.min(v,p[z][y]);if(y!==x&&w>p[x][y])p[x][y]=w}}
+    function before(a,b){return p[a][b]>p[b][a]}
+    /* Der Reihe nach aufstellen. Was nie verglichen wurde, bleibt bei seiner Gruppe, sonst entscheidet früh oder spät. */
+    var pos=[],wait=[],left=[],last=-1;
+    for(x=0;x<n;x++){left.push(x);wait[x]=0;for(y=0;y<n;y++)if(before(y,x))wait[x]++}
+    for(z=0;z<n;z++){
+      var best=-1,near=false;
+      left.forEach(function(a){
+        if(wait[a])return;
+        var c=last>=0&&before(last,a);
+        if(best<0||(c!==near?c:avg[a]<avg[best])){best=a;near=c}
+      });
+      pos[best]=z;last=best;left.splice(left.indexOf(best),1);
+      left.forEach(function(a){if(before(best,a))wait[a]--});
+    }
+    /* Unbekannte Artikel stehen in der Mitte. */
+    learned={k:sig,o:{item:function(text){var a=id.get(key(text));return a==null?(n-1)/2:pos[a]}}};
+    return learned.o;
   }
   /* ---------- Von Hand ordnen ----------
      Nur Einkaufslisten. Gezogene Artikel haben eine Position (pos), die für beide gilt und der gelernten Reihenfolge vorgeht. */
