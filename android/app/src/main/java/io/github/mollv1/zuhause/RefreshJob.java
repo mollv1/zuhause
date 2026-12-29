@@ -112,6 +112,7 @@ public class RefreshJob extends JobService {
                 JSONArray rows = Rows.build(Api.open(s, "shopping"), Api.open(s, "todos"), Api.all(s, "lists"),
                         s.uid, Toggle.today());
                 JSONObject trip = Shopping.current(s);
+                if (changed(p, token)) return ok;
                 synchronized (Store.LOCK) {
                     // Was während des Ladens getippt wurde, bleibt sichtbar abgehakt
                     JSONArray ops = new JSONArray(p.getString(Store.OPS, "[]"));
@@ -132,10 +133,16 @@ public class RefreshJob extends JobService {
                 ok = false;
                 e.putString(Store.ERROR, "net");
             }
+            if (changed(p, token)) return ok;
             e.commit();
         }
         Widget.redraw(c);
         return ok;
+    }
+
+    /** Wurde das Widget während des Ladens neu verbunden oder getrennt? Dann gilt das Ergebnis der alten Anmeldung nicht mehr. */
+    private static boolean changed(SharedPreferences p, String token) {
+        return !token.equals(p.getString(Store.TOKEN, ""));
     }
 
     /** Überträgt die Haken der Reihe nach. Falsch, wenn noch welche warten. */
