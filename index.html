@@ -2049,7 +2049,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
   /* Gemüse aus der Abo-Mail (Firestore abo/aktuell, geschrieben von gemueseabo/Code.gs) */
   var VEG=[['rüebli','karotte','möhre'],['peperoni','paprika'],['zucchetti','zucchini'],['randen','rande','rote bete'],['wirz','wirsing'],
-    ['broccoli','brokkoli'],['nüsslisalat','feldsalat'],['federkohl','grünkohl'],['mangold','krautstiel'],['weisskohl','weisskabis','kabis'],['rotkohl','rotkabis'],['peterli','petersilie']];
+    ['broccoli','brokkoli'],['nüsslisalat','nüssler','feldsalat'],['federkohl','grünkohl'],['mangold','krautstiel'],['weisskohl','weisskabis','kabis','spitzkohl','spitzkabis'],['shiitake','shii take','pilze'],['champignons','pilze'],['rotkohl','rotkabis'],['peterli','petersilie']];
   function aboFood(){
     var a=S.abo.filter(function(x){return x.id==='aktuell'&&x.at>Date.now()-RECENT&&Array.isArray(x.items)})[0],o=[];
     (a?a.items:[]).forEach(function(n){

@@ -24,7 +24,7 @@ var GEMUESE = {
   'Kohlrüben': 'kabisrube kabisruebe kohlrube kohlruebe bodenkohlrabi chourave', 'Pastinaken': 'pastinake',
   'Petersilienwurzel': 'petersilienwurzel peterliwurzel peterliwurz', 'Schwarzwurzeln': 'schwarzwurzel', 'Topinambur': 'topinambur',
   'Kürbis': 'kurbis kuerbis butternuss butternut hokkaido potimarron', 'Mais': 'mais zuckermais', 'Erbsen': 'erbse kefe',
-  'Bohnen': 'bohne', 'Spargel': 'spargel', 'Champignons': 'champignon', 'Pilze': 'pilz seitling shiitake',
+  'Bohnen': 'bohne', 'Spargel': 'spargel', 'Champignons': 'champignon', 'Shiitake': 'shiitake', 'Pilze': 'pilz seitling',
   'Kopfsalat': 'kopfsalat', 'Eisbergsalat': 'eisbergsalat', 'Nüsslisalat': 'nusslisalat nuesslisalat feldsalat =nussler =nuessler',
   'Rucola': 'rucola', 'Lattich': 'lattich', 'Chicorée': 'chicoree brusseler bruesseler', 'Zuckerhut': 'zuckerhut',
   'Radicchio': 'radicchio cicorino treviso ciccorosso', 'Endivie': 'endivie', 'Salat': 'schnittsalat blattsalat eichblattsalat batavia asiasalat pflucksalat pfluecksalat babyleafsalat',
