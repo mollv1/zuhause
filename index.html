@@ -565,7 +565,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   ];
   var CATNAMES=[];
   CAT.forEach(function(c){c[1]=c[1].split(',').map(function(n){return n.trim()});c[1].forEach(function(n){CATNAMES.push(n)})});
-  var S={shopping:[],todos:[],lists:[],members:[],recipes:[],stores:[],trips:[],icons:[]};
+  var S={shopping:[],todos:[],lists:[],members:[],recipes:[],stores:[],trips:[],icons:[],abo:[]};
   var db=null,userApi=null,me='lokal',names={},filter='mine',gotData=false,range=30;
   var LS='zuhause-v1',CS='zuhause-cur-v1';
   var cur={shopping:DEF.shopping.id,todos:DEF.todos.id};
@@ -598,7 +598,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
 
   /* ---------- lokaler Zwischenspeicher ---------- */
-  function loadLocal(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shopping=d.shopping||[];S.todos=d.todos||[];S.lists=d.lists||[];S.members=d.members||[];S.recipes=d.recipes||[];S.stores=d.stores||[];S.trips=d.trips||[];S.icons=d.icons||[]}}catch(e){}
+  function loadLocal(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shopping=d.shopping||[];S.todos=d.todos||[];S.lists=d.lists||[];S.members=d.members||[];S.recipes=d.recipes||[];S.stores=d.stores||[];S.trips=d.trips||[];S.icons=d.icons||[];S.abo=d.abo||[]}}catch(e){}
     try{var c=JSON.parse(localStorage.getItem(CS)||'null');if(c){cur.shopping=c.shopping||cur.shopping;cur.todos=c.todos||cur.todos}}catch(e){}}
   function mirror(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
   function saveCur(){try{localStorage.setItem(CS,JSON.stringify(cur))}catch(e){}}
@@ -1948,13 +1948,23 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(x.length>y.length){var z=x;x=y;y=z}
     return x.every(function(w){return y.indexOf(w)>=0});
   }
+  /* Gemüse aus der Abo-Mail (Firestore abo/aktuell, geschrieben von gemueseabo/Code.gs) */
+  var VEG=[['rüebli','karotte','möhre'],['peperoni','paprika'],['zucchetti','zucchini'],['randen','rande','rote bete'],['wirz','wirsing'],
+    ['broccoli','brokkoli'],['nüsslisalat','feldsalat'],['federkohl','grünkohl'],['mangold','krautstiel'],['weisskohl','weisskabis','kabis'],['rotkohl','rotkabis'],['peterli','petersilie']];
+  function aboFood(){
+    var a=S.abo.filter(function(x){return x.id==='aktuell'&&x.at>Date.now()-RECENT&&Array.isArray(x.items)})[0],o=[];
+    (a?a.items:[]).forEach(function(n){
+      n=String(n);var v=VEG.filter(function(g){return g[0]===n.toLowerCase()})[0];o=o.concat(v||[n]);
+    });
+    return o;
+  }
   function stock(r){
-    var on=[],got=[],o={have:[],miss:[]},t0=Date.now()-RECENT;
+    var on=[],got=[],abo=aboFood(),o={have:[],abo:[],miss:[]},t0=Date.now()-RECENT;
     S.shopping.forEach(function(i){if(!i.done&&!i.archived)on.push(i.text);else if(i.doneAt>t0)got.push(i.text)});
     (r.ing||[]).forEach(function(i){
       if(isSmall(i))return;
       function hit(t){return sameFood(t,i.name)}
-      if(got.some(hit))o.have.push(i);else if(!on.some(hit))o.miss.push(i);
+      if(got.some(hit))o.have.push(i);else if(abo.some(hit))o.abo.push(i);else if(!on.some(hit))o.miss.push(i);
     });
     return o;
   }
@@ -1962,7 +1972,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var left=S.recipes.filter(function(r){return tipSeen.indexOf(r.id)<0});
     if(!left.length){tipSeen=tipId&&S.recipes.length>1?[tipId]:[];left=S.recipes.filter(function(r){return tipSeen.indexOf(r.id)<0})}
     var best=null,bs=-1;
-    left.forEach(function(r){var s=stock(r).have.length/Math.max(1,(r.ing||[]).length)+Math.random()*.4;if(s>bs){bs=s;best=r}});
+    left.forEach(function(r){var k=stock(r),s=(k.have.length+k.abo.length)/Math.max(1,(r.ing||[]).length)+Math.random()*.4;if(s>bs){bs=s;best=r}});
     tipId=best?best.id:null;if(best)tipSeen.push(best.id);
     renderTip();
   }
@@ -1978,7 +1988,8 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     box.append(h('div',{class:'row',style:'justify-content:space-between'},h('p',{class:'hint',style:'margin:0'},'Wie wäre es heute mit'),
       h('button',{class:'ghost',type:'button','aria-label':'Vorschlag schliessen',style:'margin:-8px -8px -8px 0',onclick:function(){tipId=null;renderTip();$('#r-today').focus()}},'✕')),h('b',{id:'r-tip-t',style:'font-size:19px;display:block;margin:2px 0 6px'},r.title));
     if(s.have.length)box.append(h('p',{class:'hint',style:'margin:0'},'Kürzlich gekauft: '+nm(s.have)));
-    box.append(h('p',{class:'hint',style:'margin:0 0 10px'},s.miss.length?'Fehlt vielleicht: '+nm(s.miss):'Alles Wichtige ist gekauft oder schon auf der Liste.'));
+    if(s.abo.length)box.append(h('p',{class:'hint',style:'margin:0'},'Aus dem Gemüseabo: '+nm(s.abo)));
+    box.append(h('p',{class:'hint',style:'margin:0 0 10px'},s.miss.length?'Fehlt vielleicht: '+nm(s.miss):'Alles Wichtige ist da oder schon auf der Liste.'));
     if(s.miss.length)box.append(h('button',{class:'pri',type:'button',style:'width:100%;margin-bottom:8px',onclick:function(){
       var n=0;s.miss.forEach(function(i){if(addIng(i.name,i.amount))n++});
       toast(n+' Artikel zur Einkaufsliste hinzugefügt');renderTip();
@@ -2316,12 +2327,12 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];gotData=false;clearTimeout(loadT);
       if(!u){
         acct=null;db=null;me='lokal';
-        S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];S.trips=[];S.icons=[];mirror();render();renderAcct();ghTok='';ghRender();
+        S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];S.trips=[];S.icons=[];S.abo=[];mirror();render();renderAcct();ghTok='';ghRender();
         showAuth(true);setSync('Nicht angemeldet');return;
       }
       acct=u;me=u.uid;db=Z.db;pnSent=false;setTimeout(pnRefresh,500);showAuth(false);setSync('Verbinde …');
       loadT=setTimeout(function(){if(!gotData)setSync('Offline: lokale Ansicht')},10000);
-      sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');sub('trips');sub('icons');
+      sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');sub('trips');sub('icons');sub('abo');
       ghTok='';ghRender();
       unsubs.push(db.collection('config').onSnapshot(function(snap){
         ghTok='';snap.docs.forEach(function(d){if(d.id==='github')ghTok=d.data().token||''});ghRender();

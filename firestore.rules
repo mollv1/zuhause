@@ -7,5 +7,12 @@ service cloud.firestore {
       allow read, write: if request.auth != null
         && request.auth.uid in ['KONTO-ID-VON-DIR', 'KONTO-ID-MITBEWOHNER-IN'];
     }
+    // Gemüseabo (gemueseabo/Code.gs): darf nur die Gemüseliste schreiben, nichts lesen.
+    // Die Konto-ID zeigt das Programm beim Ausführen von «einrichten».
+    match /abo/aktuell {
+      allow create, update: if request.auth != null && request.auth.uid == 'KONTO-ID-GEMUESEABO'
+        && request.resource.data.keys().hasOnly(['items', 'at', 'ts'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 60;
+    }
   }
 }
