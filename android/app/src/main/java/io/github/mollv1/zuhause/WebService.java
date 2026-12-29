@@ -1,0 +1,154 @@
+package io.github.mollv1.zuhause;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.RemoteException;
+
+import androidx.browser.trusted.TrustedWebActivityCallbackRemote;
+
+import com.google.androidbrowserhelper.trusted.DelegationService;
+import com.google.androidbrowserhelper.trusted.ExtraCommandHandler;
+
+/**
+ * Verbindung von Chrome zur App: Nachrichten und Standort. Weil die App für das Widget selbst den Standort nutzen darf,
+ * fragt Chrome für die Web-App nicht mehr selbst danach, sondern hier. Namen wie in locationdelegation von android-browser-helper.
+ */
+public class WebService extends DelegationService {
+    public WebService() {
+        registerExtraCommandHandler(new Locations());
+    }
+
+    static final class Locations implements ExtraCommandHandler, LocationListener {
+        static final String CHECK = "checkAndroidLocationPermission", START = "startLocation", STOP = "stopLocation";
+        private static final float GOOD = 30; // Meter
+        private static final long PATIENCE = 8_000L; // die Web-App wartet zwölf Sekunden
+
+        private final Handler h = new Handler(Looper.getMainLooper());
+        private LocationManager m;
+        private TrustedWebActivityCallbackRemote to;
+        private Location best;
+        private boolean waiting;
+
+        @Override
+        public Bundle handleExtraCommand(Context c, String command, Bundle args, TrustedWebActivityCallbackRemote callback) {
+            Bundle r = new Bundle();
+            boolean known = STOP.equals(command) || callback != null && (CHECK.equals(command) || START.equals(command));
+            r.putBoolean(EXTRA_COMMAND_SUCCESS, known);
+            if (!known) return r;
+            Context app = c.getApplicationContext();
+            boolean exact = args != null && args.getBoolean("enableHighAccuracy");
+            h.post(() -> {
+                if (CHECK.equals(command)) check(app, callback);
+                else if (START.equals(command)) start(app, callback, exact);
+                else stop();
+            });
+            return r;
+        }
+
+        static boolean allowed(Context c) {
+            return c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    || c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        private void check(Context c, TrustedWebActivityCallbackRemote callback) {
+            if (allowed(c)) {
+                answer(callback, true);
+                return;
+            }
+            AskLocationActivity.done = ok -> answer(callback, ok);
+            c.startActivity(new Intent(c, AskLocationActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+
+        private void answer(TrustedWebActivityCallbackRemote callback, boolean ok) {
+            Bundle b = new Bundle();
+            b.putBoolean("locationPermissionResult", ok);
+            send(callback, CHECK, b);
+        }
+
+        @SuppressLint("MissingPermission")
+        private void start(Context c, TrustedWebActivityCallbackRemote callback, boolean exact) {
+            stop();
+            to = callback;
+            m = c.getSystemService(LocationManager.class);
+            int n = 0;
+            for (String provider : m.getProviders(true)) {
+                if (LocationManager.PASSIVE_PROVIDER.equals(provider)) continue;
+                try {
+                    m.requestLocationUpdates(provider, 1000, 0, this, Looper.getMainLooper());
+                    n++;
+                } catch (SecurityException | IllegalArgumentException e) {
+                    // nur ungefährer Standort erlaubt oder Quelle nicht vorhanden
+                }
+            }
+            if (n == 0) {
+                Bundle b = new Bundle();
+                b.putString("message", "Location not available.");
+                send(to, "onNewErrorAvailable", b);
+                return;
+            }
+            waiting = exact;
+            if (exact) h.postDelayed(patience, PATIENCE);
+        }
+
+        private final Runnable patience = () -> {
+            waiting = false;
+            if (best != null) give(best);
+        };
+
+        private void stop() {
+            h.removeCallbacks(patience);
+            if (m != null) m.removeUpdates(this);
+            to = null;
+            best = null;
+            waiting = false;
+        }
+
+        /** Beim genauen Standort zuerst auf einen guten warten, danach den besten nehmen. */
+        @Override
+        public void onLocationChanged(Location l) {
+            if (to == null || Math.abs(System.currentTimeMillis() - l.getTime()) > 60_000L) return;
+            if (best == null || l.getAccuracy() <= best.getAccuracy()) best = l;
+            if (waiting && best.getAccuracy() > GOOD) return;
+            if (waiting) {
+                waiting = false;
+                h.removeCallbacks(patience);
+            }
+            give(l);
+        }
+
+        private void give(Location l) {
+            send(to, "onNewLocationAvailable", bundle(l));
+        }
+
+        static Bundle bundle(Location l) {
+            Bundle b = new Bundle();
+            b.putDouble("latitude", l.getLatitude());
+            b.putDouble("longitude", l.getLongitude());
+            b.putLong("timeStamp", l.getTime());
+            if (l.hasAccuracy()) b.putDouble("accuracy", l.getAccuracy());
+            return b;
+        }
+
+        private void send(TrustedWebActivityCallbackRemote callback, String name, Bundle b) {
+            try {
+                if (callback != null) callback.runExtraCallback(name, b);
+            } catch (RemoteException e) {
+                stop(); // Chrome ist weg
+            }
+        }
+
+        // Vor Android 11 ohne Standardverhalten
+        @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        @Override public void onProviderEnabled(String provider) {}
+        @Override public void onProviderDisabled(String provider) {}
+    }
+}

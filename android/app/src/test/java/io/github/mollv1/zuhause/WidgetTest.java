@@ -378,4 +378,59 @@ public class WidgetTest {
         assertFalse(!dir.exists() && !dir.mkdirs());
         try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) { bmp.compress(Bitmap.CompressFormat.PNG, 100, o); }
     }
+
+    /** Chrome fragt die App nach dem Standort der Web-App: Erlaubnis, dann erst ein genauer Standort. */
+    @Test
+    public void webAppGetsLocation() throws Exception {
+        android.app.Application c = (android.app.Application) RuntimeEnvironment.getApplication();
+        java.util.List<String> got = new java.util.ArrayList<>();
+        android.support.customtabs.trusted.ITrustedWebActivityCallback.Stub stub = new android.support.customtabs.trusted.ITrustedWebActivityCallback.Stub() {
+            @Override public void onExtraCallback(String name, android.os.Bundle b) {
+                got.add(name + " " + (b.containsKey("latitude") ? b.getDouble("latitude") : b.get("locationPermissionResult")));
+            }
+        };
+        java.lang.reflect.Constructor<androidx.browser.trusted.TrustedWebActivityCallbackRemote> make =
+                androidx.browser.trusted.TrustedWebActivityCallbackRemote.class.getDeclaredConstructor(android.support.customtabs.trusted.ITrustedWebActivityCallback.class);
+        make.setAccessible(true);
+        androidx.browser.trusted.TrustedWebActivityCallbackRemote to = make.newInstance(stub);
+        org.robolectric.shadows.ShadowApplication app = org.robolectric.Shadows.shadowOf(c);
+        WebService.Locations l = new WebService.Locations();
+        android.os.Bundle exact = new android.os.Bundle();
+        exact.putBoolean("enableHighAccuracy", true);
+
+        l.handleExtraCommand(c, WebService.Locations.CHECK, new android.os.Bundle(), to);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(AskLocationActivity.class.getName(), app.getNextStartedActivity().getComponent().getClassName());
+        app.grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        l.handleExtraCommand(c, WebService.Locations.CHECK, new android.os.Bundle(), to);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(java.util.Arrays.asList(WebService.Locations.CHECK + " true"), got);
+
+        org.robolectric.Shadows.shadowOf(c.getSystemService(android.location.LocationManager.class)).setProviderEnabled("gps", true);
+        assertTrue(l.handleExtraCommand(c, WebService.Locations.START, exact, to).getBoolean("success"));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        l.onLocationChanged(at(46.1, 90));
+        assertEquals(1, got.size()); // noch zu ungenau
+        l.onLocationChanged(at(46.2, 12));
+        assertEquals("onNewLocationAvailable 46.2", got.get(1));
+
+        l.handleExtraCommand(c, WebService.Locations.START, exact, to);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        l.onLocationChanged(at(46.3, 90));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(9, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals("onNewLocationAvailable 46.3", got.get(2)); // nach acht Sekunden der beste
+        l.handleExtraCommand(c, WebService.Locations.STOP, new android.os.Bundle(), null);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        l.onLocationChanged(at(46.4, 5));
+        assertEquals(3, got.size());
+        assertFalse(l.handleExtraCommand(c, "anderes", new android.os.Bundle(), to).getBoolean("success"));
+    }
+    private static android.location.Location at(double lat, float accuracy) {
+        android.location.Location l = new android.location.Location("gps");
+        l.setLatitude(lat);
+        l.setLongitude(7.6);
+        l.setAccuracy(accuracy);
+        l.setTime(System.currentTimeMillis());
+        return l;
+    }
 }

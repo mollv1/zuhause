@@ -23,12 +23,14 @@ final class Shops {
     static List<Shop> near(double lat, double lng) {
         String at = "(around:120," + lat + "," + lng + ")[shop][name];";
         String q = "[out:json][timeout:8];(node" + at + "way" + at + "relation" + at + ");out geom 80;";
-        try {
-            return parse(new JSONObject(Api.post("https://overpass-api.de/api/interpreter", "application/x-www-form-urlencoded",
-                    "data=" + URLEncoder.encode(q, "UTF-8"), null, 7000)), lat, lng);
-        } catch (IOException | JSONException e) {
-            return new ArrayList<>();
-        }
+        for (String host : new String[]{"overpass-api.de", "overpass.private.coffee"}) // Ersatz, wenn die erste Karte nicht antwortet
+            try {
+                return parse(new JSONObject(Api.post("https://" + host + "/api/interpreter", "application/x-www-form-urlencoded",
+                        "data=" + URLEncoder.encode(q, "UTF-8"), null, 6000)), lat, lng);
+            } catch (IOException | JSONException e) {
+                // nächste versuchen
+            }
+        return new ArrayList<>();
     }
 
     static List<Shop> parse(JSONObject r, double lat, double lng) throws JSONException {

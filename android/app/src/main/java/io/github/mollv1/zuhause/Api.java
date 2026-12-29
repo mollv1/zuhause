@@ -139,6 +139,7 @@ final class Api {
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", type);
+            c.setRequestProperty("User-Agent", "shopping-list-app/1.0"); // die Karte lehnt den Standardnamen ab
             if (idToken != null) c.setRequestProperty("Authorization", "Bearer " + idToken);
             c.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
             int code = c.getResponseCode();

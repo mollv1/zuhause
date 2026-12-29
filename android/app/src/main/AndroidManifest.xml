@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Nur für «Jetzt einkaufen» im Widget: erkennt den Laden -->
+    <!-- Für «Jetzt einkaufen» im Widget und in der Web-App (WebService): erkennt den Laden -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
@@ -38,9 +38,9 @@
             </intent-filter>
         </activity>
 
-        <!-- Zeigt die Web-Push-Nachrichten im Namen dieser App -->
+        <!-- Zeigt die Web-Push-Nachrichten im Namen dieser App und gibt der Web-App den Standort -->
         <service
-            android:name="com.google.androidbrowserhelper.trusted.DelegationService"
+            android:name=".WebService"
             android:enabled="true"
             android:exported="true">
             <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/ic_note" />
@@ -76,6 +76,15 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Start" />
+
+        <!-- Fragt für die Web-App nach dem Standort -->
+        <activity
+            android:name=".AskLocationActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Start" />
 

@@ -365,7 +365,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   </div>
   <div id="st-join"></div>
   <div class="card" id="st-panel" hidden>
-    <div id="st-ask"><div class="st-top"><b id="st-q">Wo kaufst du ein?</b><button type="button" class="ghost" id="st-no">Abbrechen</button></div><form class="row" id="st-form"><input type="text" id="st-new" enterkeyhint="go" autocomplete="off" maxlength="40" placeholder="Neuer Laden" aria-label="Name des neuen Ladens"></form></div>
+    <div id="st-ask"><div class="st-top"><b id="st-q">Wo kaufst du ein?</b><button type="button" class="ghost" id="st-no">Abbrechen</button></div><p class="hint" id="st-why" style="margin:0 0 8px" hidden></p><form class="row" id="st-form"><input type="text" id="st-new" enterkeyhint="go" autocomplete="off" maxlength="40" placeholder="Neuer Laden" aria-label="Name des neuen Ladens"></form></div>
     <div id="st-list"></div></div>
   <div class="pm" id="s-pm" hidden></div>
   <div class="card sheet" id="s-new" data-label="Artikel hinzufügen">
@@ -1008,7 +1008,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
         !i.done&&open.length>1?grip(i):null,
         h('button',{class:'chk',role:'checkbox','aria-checked':String(!!i.done),'aria-label':i.text,onclick:function(){
           var nd=!i.done,up=Object.assign({},i,{done:nd,doneAt:nd?Date.now():null,store:nd?(activeStore()||null):null,doneBy:nd?me:null});
-          if(nd&&activeStore()){SS.act=Date.now();saveSS()}
+          if(nd&&activeStore()){SS.act=Date.now();saveSS();placeStore()}
           if(nd&&prefs.autoHide){up.archived=true;toast('Abgehakt',function(){save('shopping',Object.assign({},i,{done:false,doneAt:null,archived:false}))},4000)}
           save('shopping',up);
         }},'✓'),
@@ -1601,13 +1601,17 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
   function getPos(cb,fail){
     if(!navigator.geolocation){fail&&fail('nogeo');return}
+    /* Antwortet genau einmal, auch wenn das Handy die Frage nach dem Standort nie beantwortet */
+    var ok=cb,no=fail,over=false,wd=setTimeout(function(){end(no,'timeout')},24000);
+    function end(f,v){if(over)return;over=true;clearTimeout(wd);f&&f(v)}
+    cb=function(c){end(ok,c)};fail=function(c){end(no,c)};
     function go(hi,last){
       navigator.geolocation.getCurrentPosition(function(p){cb(p.coords)},function(e){
         var c=e&&e.code;
         if(c===1){fail&&fail('denied');return}
         if(last){fail&&fail(c===3?'timeout':'fail');return}
         go(!hi,true);
-      },{enableHighAccuracy:hi,timeout:12000,maximumAge:10000});
+      },{enableHighAccuracy:hi,timeout:hi?12000:9000,maximumAge:10000});
     }
     go(true,false); // genau zuerst, sonst sind Läden nebeneinander nicht zu unterscheiden
   }
@@ -1628,18 +1632,25 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var at='(around:120,'+lat+','+lng+')[shop][name];';
     var q='[out:json][timeout:8];(node'+at+'way'+at+'relation'+at+');out geom 80;';
     if(typeof fetch!=='function'){done(null);return}
-    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){ctl&&ctl.abort()},7000);
-    fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl?ctl.signal:undefined})
-      .then(function(r){return r.json()}).then(function(j){
-        clearTimeout(tm);
-        done((j.elements||[]).map(function(e){
+    var over=false,left=2,ctl=window.AbortController?new AbortController():null;
+    function end(l){if(over)return;over=true;clearTimeout(tm);clearTimeout(t2);done(l);if(ctl)ctl.abort()}
+    function lost(){if(!--left)end(null);else second()}
+    var asked=false,t2=setTimeout(second,3000),tm=setTimeout(function(){end(null)},9000);
+    function second(){if(asked||over)return;asked=true;ask1('https://overpass.private.coffee/api/interpreter')} // Ersatz, wenn die erste Karte hängt
+    function ask1(url){
+      fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl?ctl.signal:undefined})
+      .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+        if(j.remark&&!(j.elements||[]).length)throw 0; // Zeitlimit der Karte
+        end((j.elements||[]).map(function(e){
           var d=1e9;
           if(e.lat!=null)d=Math.max(0,dist(lat,lng,e.lat,e.lon)-15); // Punkt mitten im Laden
           else if(e.geometry)d=distShape(lat,lng,e.geometry);
           else (e.members||[]).forEach(function(m){if(m.geometry&&m.role!=='inner')d=Math.min(d,distShape(lat,lng,m.geometry))});
           return {n:e.tags.name,d:d,main:MAIN.test(e.tags.shop||'')};
         }));
-      }).catch(function(){clearTimeout(tm);done(null)});
+      }).catch(lost);
+    }
+    ask1('https://overpass-api.de/api/interpreter');
   }
   function words(t){return String(t).toLowerCase().split(/[^a-z0-9äöüàéèêâçœ]+/).filter(Boolean)}
   /* Der Laden der Karte, der zum gespeicherten Namen passt: möglichst viele gleiche Wörter, dann der nächste. */
@@ -1675,7 +1686,19 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(old&&x.lat==null&&old.lat!=null){x=Object.assign({},x,{lat:old.lat,lng:old.lng});save('stores',x)}
     ask=null;locating=0;SS.cur=x.id;SS.last=x.id;SS.act=Date.now();SS.fresh=fresh?x.id:SS.fresh===x.id?x.id:'';SS.host='';saveSS();
     if(old)remove('stores',old.id);
+    if(x.lat==null)placeStore();
     toast('Einkauf bei '+x.name);tellShopping();renderStores();renderShop();
+  }
+  /* Der laufende Laden hat noch keinen Standort: den aktuellen speichern, beim Start und sonst beim nächsten Abhaken. */
+  var placing=0;
+  function placeStore(){
+    var id=activeStore(),x=id&&storeById(id);
+    if(!x||x.lat!=null||Date.now()-placing<30000)return;
+    placing=Date.now();
+    getPos(function(c){
+      placing=0;x=storeById(id);
+      if(x&&x.lat==null&&activeStore()===id)save('stores',Object.assign({},x,{lat:c.latitude,lng:c.longitude}));
+    });
   }
   /* Startet beim nächstgelegenen Laden, gespeichert oder aus der Karte. Erst wenn beides nichts bringt, fragt die App nach. */
   function startShopping(){
@@ -1685,12 +1708,12 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       findShops(c.latitude,c.longitude,function(shops){
         if(locating!==run)return;
         var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'');
-        if(!b)askStore(c);else if(b.x)pickStore(b.x,c);else startNamed(b.n,c,true);
+        if(!b)askStore(c,shops?'Kein Laden in der Nähe erkannt.':'Die Karte antwortet nicht.');else if(b.x)pickStore(b.x,c);else startNamed(b.n,c,true);
       });
-    },function(){if(locating===run)askStore(null)});
+    },function(e){if(locating===run)askStore(null,e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.')});
   }
-  function askStore(c){
-    locating=0;ask={pos:c,typed:false};$('#st-new').value='';
+  function askStore(c,why){
+    locating=0;ask={pos:c,typed:false,why:why||''};$('#st-new').value='';
     renderStores();
     return ask;
   }
@@ -1807,6 +1830,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     $('#st-where').textContent=x?'Einkauf bei '+x.name:'';$('#st-btn').hidden=$('#st-ren').hidden=!x;
     if(ask&&ask.ren&&!x)ask=null;
     $('#st-q').textContent=ask&&ask.ren?'Laden umbenennen':'Wo kaufst du ein?';
+    $('#st-why').textContent=ask&&ask.why||'';$('#st-why').hidden=!(ask&&ask.why);
     $('#st-go').disabled=!x&&!!locating;$('#st-go').parentNode.classList.toggle('busy',!!x);$('#st-panel').hidden=!ask;
     $('#st-ic').innerHTML=x?'<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16 9.500"/>':'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
     $('#st-join').replaceChildren.apply($('#st-join'),x?[]:liveTrips().map(function(t){
