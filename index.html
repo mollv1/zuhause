@@ -329,7 +329,8 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 #s-chips,#s-sug{gap:4px}
 #s-chips .chip,#s-sug .chip{font-size:13.5px;padding:5px 11px}
 /* Symbole der Artikel */
-.ico{display:inline-grid;place-items:center;width:40px;height:40px;line-height:1;color:var(--qink)}
+.ico{display:inline-grid;place-items:center;width:40px;height:40px;line-height:1;color:var(--qink);--ib:var(--card)}
+.chip .ico{--ib:var(--acc2)}
 .ico svg{width:100%;height:100%;fill:currentColor;overflow:visible}
 .ico svg.own{fill:none;stroke:currentColor;stroke-width:.8;stroke-linecap:round;stroke-linejoin:round}
 .ico.abc{border-radius:50%;border:1.5px solid currentColor;font-size:18px;font-weight:600}
@@ -343,7 +344,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 .s-in.has #s-text{padding-left:45px}
 #s-list li.it:not(.edit){gap:10px;padding-top:8px;padding-bottom:8px}
 #s-list li.it>.ghost{padding:6px;margin-right:-4px}
-.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px;max-height:290px;overflow-y:auto;overscroll-behavior:contain;margin:6px 0}
+.igrid{display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px;height:290px;overflow-y:auto;overscroll-behavior:contain;margin:6px 0}
 .ipick{display:flex;align-items:center;justify-content:center;gap:6px;min-height:54px;padding:0;background:none;border:2px solid transparent}
 .ipick.wide{padding:0 12px;border:1px solid var(--line)}
 .ipick.on{border-color:var(--acc);background:var(--acc2)}
@@ -740,7 +741,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* ---------- Symbole ----------
      icons.js schlägt zum Namen eines vor, sonst zählt der Anfangsbuchstabe. Von Hand gewählte liegen in der Sammlung «icons»
      und gelten für den Artikelnamen, also auch beim nächsten Mal und für beide. */
-  var ICO=window.ZH_ICONS||{guess:function(){return ''},svg:function(){return ''},pick:[]};
+  var ICO=window.ZH_ICONS||{guess:function(){return ''},svg:function(){return ''},search:function(){return []}};
   function iconId(text){return 'i-'+Array.from(String(text).toLowerCase().trim()).slice(0,80).join('').replace(/[\/%]/g,'_')}
   function iconOf(text){var id=iconId(text),o=S.icons.find(function(x){return x.id===id});return o&&(o.icon==='abc'||ICO.svg(o.icon))&&o.icon||ICO.guess(text)||'abc'}
   function letter(text){var m=String(text).match(/[\p{L}\p{N}]/u);return (m?m[0]:'?').toUpperCase()}
@@ -761,12 +762,19 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function iconPicker(i){
     var id=iconId(i.text),own=S.icons.some(function(x){return x.id===id}),now=iconOf(i.text),auto=ICO.guess(i.text)||'abc';
     function b(v,on,label,txt){return h('button',{type:'button',class:'ipick'+(on?' on':'')+(txt?' wide':''),'aria-label':label,'aria-pressed':String(!!on),onclick:function(){setIcon(i.text,txt==='Automatisch'?'':v)}},iconEl(v,i.text),txt)}
-    var grid=h('div',{class:'igrid',onscroll:function(){pickTop=grid.scrollTop}},ICO.pick.map(function(v){return b(v,own&&v===now,v)}));
+    var grid=h('div',{class:'igrid',onscroll:function(){pickTop=grid.scrollTop}});
+    var q=h('input',{type:'text',placeholder:'Symbol suchen','aria-label':'Symbol suchen',autocomplete:'off',enterkeyhint:'search'});
+    function fill(){
+      var l=ICO.search(q.value);
+      grid.replaceChildren.apply(grid,l.length?l.map(function(v){return b(v,own&&v===now,v)}):[h('p',{class:'hint',style:'grid-column:1/-1'},'Nichts gefunden.')]);
+    }
+    q.addEventListener('input',function(){fill();grid.scrollTop=pickTop=0});
+    fill();
     requestAnimationFrame(function(){grid.scrollTop=pickTop});
     return h('li',{class:'it edit'},h('div',{style:'width:100%'},
       h('b',null,'Symbol für '+i.text),
       h('div',{class:'ed'},b(auto,!own,'Automatisch','Automatisch'),auto==='abc'?null:b('abc',own&&now==='abc','Buchstabe','Buchstabe')),
-      grid,
+      h('div',{class:'ed'},q),grid,
       h('div',{class:'ed'},h('button',{onclick:function(){editing=null;renderShop()}},'Abbrechen'))));
   }
   function editorShop(i){

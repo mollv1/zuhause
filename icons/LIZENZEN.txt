@@ -1,4 +1,4 @@
-Die meisten Zeichnungen in icons.js sind Pfade aus der Schrift Noto Emoji (https://github.com/googlefonts/noto-emoji), verkleinert und gerundet.
+Die Zeichnungen in icons.js, die mit «M» beginnen, sind Pfade aus der Schrift Noto Emoji (https://github.com/googlefonts/noto-emoji), verkleinert und gerundet.
 Sie stehen weiterhin unter der folgenden Lizenz. Die übrigen sind für diese App gezeichnet.
 
 Copyright 2013 Google LLC
