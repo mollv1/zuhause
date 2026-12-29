@@ -17,16 +17,17 @@ var GEMUESE = {
   'Zucchetti': 'zucchetti zucchini', 'Auberginen': 'aubergine', 'Broccoli': 'broccoli brokkoli',
   'Blumenkohl': 'blumenkohl romanesco', 'Fenchel': 'fenchel', 'Sellerie': 'sellerie', 'Lauch': 'lauch',
   'Spinat': 'spinat', 'Mangold': 'mangold krautstiel', 'Kohlrabi': 'kohlrabi kohlrabe',
-  'Rotkohl': 'rotkohl rotkabis blaukraut', 'Weisskohl': 'weisskohl weisskabis kabis spitzkohl spitzkabis',
-  'Wirz': 'wirz wirsing', 'Rosenkohl': 'rosenkohl', 'Federkohl': 'federkohl grunkohl gruenkohl',
+  'Rotkohl': 'rotkohl rotkabis blaukraut kabisrot roterkabis', 'Weisskohl': 'weisskohl weisskabis kabisweiss kabis spitzkohl spitzkabis',
+  'Wirz': 'wirz wirsing', 'Rosenkohl': 'rosenkohl', 'Federkohl': 'federkohl grunkohl gruenkohl cavolonero schwarzkohl palmkohl =kale',
   'Chinakohl': 'chinakohl', 'Pak Choi': 'pakchoi pakchoy', 'Randen': '=rande rotebete rotebeete',
-  'Radieschen': 'radieschen radiesli', 'Rettich': 'rettich', 'Pastinaken': 'pastinake',
-  'Petersilienwurzel': 'petersilienwurzel', 'Schwarzwurzeln': 'schwarzwurzel', 'Topinambur': 'topinambur',
-  'Kürbis': 'kurbis kuerbis butternuss butternut hokkaido', 'Mais': 'mais zuckermais', 'Erbsen': 'erbse kefe',
+  'Radieschen': 'radieschen radiesli =radies', 'Rettich': 'rettich', 'Meerrettich': 'meerrettich',
+  'Kohlrüben': 'kabisrube kabisruebe kohlrube kohlruebe bodenkohlrabi chourave', 'Pastinaken': 'pastinake',
+  'Petersilienwurzel': 'petersilienwurzel peterliwurzel peterliwurz', 'Schwarzwurzeln': 'schwarzwurzel', 'Topinambur': 'topinambur',
+  'Kürbis': 'kurbis kuerbis butternuss butternut hokkaido potimarron', 'Mais': 'mais zuckermais', 'Erbsen': 'erbse kefe',
   'Bohnen': 'bohne', 'Spargel': 'spargel', 'Champignons': 'champignon', 'Pilze': 'pilz seitling shiitake',
-  'Kopfsalat': 'kopfsalat', 'Eisbergsalat': 'eisbergsalat', 'Nüsslisalat': 'nusslisalat nuesslisalat feldsalat',
-  'Rucola': 'rucola', 'Lattich': 'lattich', 'Chicorée': 'chicoree', 'Zuckerhut': 'zuckerhut',
-  'Radicchio': 'radicchio cicorino', 'Endivie': 'endivie', 'Salat': 'schnittsalat blattsalat eichblattsalat batavia',
+  'Kopfsalat': 'kopfsalat', 'Eisbergsalat': 'eisbergsalat', 'Nüsslisalat': 'nusslisalat nuesslisalat feldsalat =nussler =nuessler',
+  'Rucola': 'rucola', 'Lattich': 'lattich', 'Chicorée': 'chicoree brusseler bruesseler', 'Zuckerhut': 'zuckerhut',
+  'Radicchio': 'radicchio cicorino treviso ciccorosso', 'Endivie': 'endivie', 'Salat': 'schnittsalat blattsalat eichblattsalat batavia asiasalat pflucksalat pfluecksalat babyleafsalat',
   'Peterli': 'petersilie peterli', 'Schnittlauch': 'schnittlauch', 'Bärlauch': 'barlauch baerlauch', 'Basilikum': 'basilikum', 'Rhabarber': 'rhabarber',
   'Ingwer': 'ingwer', 'Äpfel': 'apfel aepfel', 'Birnen': 'birne'
 };
@@ -46,11 +47,13 @@ function gemueseAus(text) {
     }
     return '';
   }
-  w.forEach(function (x, i) {
-    [finde(x, false), i + 1 < w.length ? finde(x + w[i + 1], true) : ''].forEach(function (n) {
-      if (n && out.indexOf(n) < 0) out.push(n);
-    });
-  });
+  for (var i = 0; i < w.length; i++) {
+    /* zwei Wörter zuerst: «Kabis rot» ist nicht «Kabis» */
+    var paar = i + 1 < w.length ? finde(w[i] + w[i + 1], true) : '', n = paar || finde(w[i], false);
+    if (!paar && /^(sirup|punsch|saft|suppe|chips)$/.test(w[i + 1] || '')) n = '';
+    if (paar) i++;
+    if (n && out.indexOf(n) < 0) out.push(n);
+  }
   return out;
 }
 
@@ -59,6 +62,8 @@ function neusteAboMail() {
   GmailApp.search('newer_than:' + TAGE + 'd', 0, 30).forEach(function (t) {
     t.getMessages().forEach(function (m) { alle.push(m); });
   });
+  /* Die Rechnung zählt das Gemüse vom ganzen Monat auf */
+  alle = alle.filter(function (m) { return !/rechnung|mahnung/i.test(m.getSubject()); });
   alle.sort(function (a, b) { return b.getDate() - a.getDate(); });
   for (var i = 0; i < alle.length; i++) {
     var g = gemueseAus(alle[i].getPlainBody());
