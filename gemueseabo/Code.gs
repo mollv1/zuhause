@@ -5,7 +5,7 @@
    Einrichten: oben «einrichten» wählen, «Ausführen» tippen, den Text aus dem Protokoll in die Firebase-Regeln kopieren. */
 var API_KEY = 'AIzaSyDPDxSlSycUm-yE0tQI-KQb7XiEHXReHUE'; // öffentlich, steht auch in firebase-config.js
 var PROJEKT = 'zuhause-e400f';
-var TAGE = 8;      // so alt darf die Mail höchstens sein
+var TAGE = 14;     // so alt darf die Mail höchstens sein
 var MINDESTENS = 2; // Mails mit weniger Gemüse zählen nicht als Abo-Mail
 
 /* Name in der App: Schreibweisen ohne Umlaute, zwei Wörter zusammengeschrieben, «=» davor: nur als ganzes Wort */
@@ -29,7 +29,10 @@ var GEMUESE = {
   'Rucola': 'rucola', 'Lattich': 'lattich', 'Chicorée': 'chicoree brusseler bruesseler', 'Zuckerhut': 'zuckerhut',
   'Radicchio': 'radicchio cicorino treviso ciccorosso', 'Endivie': 'endivie', 'Salat': 'schnittsalat blattsalat eichblattsalat batavia asiasalat pflucksalat pfluecksalat babyleafsalat',
   'Peterli': 'petersilie peterli', 'Schnittlauch': 'schnittlauch', 'Bärlauch': 'barlauch baerlauch', 'Basilikum': 'basilikum', 'Rhabarber': 'rhabarber',
-  'Ingwer': 'ingwer', 'Äpfel': 'apfel aepfel', 'Birnen': 'birne'
+  'Ingwer': 'ingwer', 'Äpfel': 'apfel aepfel', 'Birnen': 'birne', 'Kiwi': 'kiwi', 'Quitten': 'quitte',
+  'Trauben': 'traube', 'Zwetschgen': 'zwetschge', 'Pflaumen': 'pflaume', 'Aprikosen': 'aprikose', 'Kirschen': 'kirsche',
+  'Erdbeeren': 'erdbeere', 'Himbeeren': 'himbeere', 'Brombeeren': 'brombeere', 'Heidelbeeren': 'heidelbeere',
+  'Bananen': 'banane', 'Orangen': '=orange', 'Zitronen': 'zitrone', 'Mandarinen': 'mandarine clementine'
 };
 
 function gemueseAus(text) {
@@ -57,19 +60,32 @@ function gemueseAus(text) {
   return out;
 }
 
+/* «Liefertag … Dienstag, 29.12.» als Zeitpunkt, 0 ohne Angabe. Das Jahr steht nicht in der Mail, es zählt das nächstliegende. */
+function liefertag(text, gesendet) {
+  var m = /Liefertag[\s\S]*?\b(\d{1,2})\.\s?(\d{1,2})\./i.exec(text);
+  if (!m) return 0;
+  return [-1, 0, 1].map(function (j) { return new Date(new Date(gesendet).getFullYear() + j, m[2] - 1, +m[1]).getTime(); })
+    .sort(function (a, b) { return Math.abs(a - gesendet) - Math.abs(b - gesendet); })[0];
+}
+
+/* Die neuste Mail zur letzten Lieferung. Was erst noch geliefert wird, zählt ab dem Liefertag. */
 function neusteAboMail() {
-  var alle = [];
-  GmailApp.search('newer_than:' + TAGE + 'd', 0, 30).forEach(function (t) {
-    t.getMessages().forEach(function (m) { alle.push(m); });
+  var ab = Date.now() - TAGE * 864e5, alle = [];
+  GmailApp.search('newer_than:' + TAGE + 'd', 0, 50).forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      var at = m.getDate().getTime();
+      if (at < ab || /rechnung|mahnung/i.test(m.getSubject())) return; // die Rechnung zählt den ganzen Monat auf
+      var text = m.getPlainBody(), g = gemueseAus(text);
+      if (g.length >= MINDESTENS) alle.push({ id: m.getId(), gesendet: at, tag: liefertag(text, at), items: g });
+    });
   });
-  /* Die Rechnung zählt das Gemüse vom ganzen Monat auf */
-  alle = alle.filter(function (m) { return !/rechnung|mahnung/i.test(m.getSubject()); });
-  alle.sort(function (a, b) { return b.getDate() - a.getDate(); });
-  for (var i = 0; i < alle.length; i++) {
-    var g = gemueseAus(alle[i].getPlainBody());
-    if (g.length >= MINDESTENS) return { id: alle[i].getId(), at: alle[i].getDate().getTime(), items: g };
-  }
-  return null;
+  alle.forEach(function (x) {
+    /* Ohne Liefertag in der Mail gilt der nächste aus einer früheren Mail, sonst sofort */
+    x.at = x.tag || alle.filter(function (y) { return y.tag >= x.gesendet && y.gesendet <= x.gesendet; })
+      .map(function (y) { return y.tag; }).sort(function (a, b) { return a - b; })[0] || x.gesendet;
+  });
+  return alle.filter(function (x) { return x.at <= Date.now(); })
+    .sort(function (a, b) { return b.at - a.at || b.gesendet - a.gesendet; })[0] || null;
 }
 
 function anfrage(url, opt) {
@@ -87,7 +103,7 @@ function konto(art, mail, pw) {
 /* Läuft stündlich */
 function abholen() {
   var p = PropertiesService.getScriptProperties(), m = neusteAboMail();
-  if (!m) { console.log('Keine Abo-Mail gefunden.'); return; }
+  if (!m) { console.log('Keine Abo-Mail zu einer Lieferung bis heute gefunden.'); return; }
   if (p.getProperty('letzte') === m.id) { console.log('Schon eingetragen: ' + m.items.join(', ')); return; }
   var tok = konto('signInWithPassword', p.getProperty('mail'), p.getProperty('pw')).idToken;
   anfrage('https://firestore.googleapis.com/v1/projects/' + PROJEKT + '/databases/(default)/documents/abo/aktuell', {
