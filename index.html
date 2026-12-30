@@ -1302,12 +1302,12 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
         sv.addEventListener('click',function(){
           var nn=inp.value.trim().slice(0,80);if(!nn||nn===r.l)return;
           inp.blur();var n=0;
-          S[coll].filter(mine).forEach(function(x){var y=Object.assign({},x);y.text=nn;save(coll,y);n++});
+          S[coll].filter(mine).forEach(function(x){var y=Object.assign({},x);y.text=nn;save(coll,y);n++});if(key==='s')n+=aboFix(r.k,nn);
           toast(n+' Einträge umbenannt');
         });
         dl.addEventListener('click',function(){
           if(!armD){armD=true;dl.textContent='Wirklich löschen?';setTimeout(function(){armD=false;dl.textContent='Löschen'},3000);return}
-          var n=0;S[coll].filter(mine).forEach(function(x){remove(coll,x.id);n++});
+          var n=0;S[coll].filter(mine).forEach(function(x){remove(coll,x.id);n++});if(key==='s')n+=aboFix(r.k);
           toast(n+' Einträge aus der Statistik gelöscht');
         });
         ed.append(inp,sv,dl);det.append(ed,h('small',{class:'hint'},'Gleiche Namen werden zusammengefasst.'));
@@ -1321,7 +1321,17 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     fill();card.append(q,box,h('p',{class:'hint',style:'margin-bottom:0'},'Antippen zeigt alle Daten.'));
     return card;
   }
-  /* Lieferungen vom Gemüseabo stehen wie ein Laden in der Statistik. Nur ansehen: in «Wie oft gekauft» und «Fast vergessen?» zählen sie nicht. */
+  /* Lieferungen vom Gemüseabo stehen wie ein Laden in der Statistik. In «Wie oft gekauft» zählen sie mit, bei «Fast vergessen?» nicht. */
+  function aboTrips(s0){return S.abo.filter(function(x){return x.id!=='aktuell'&&x.at>=s0&&Array.isArray(x.items)&&x.items.length}).sort(function(p,q){return q.at-p.at})}
+  /* Umbenennen (nn) oder Löschen (ohne nn) eines Artikels in allen Lieferungen */
+  function aboFix(k,nn){
+    var n=0;function hit(t){return String(t).toLowerCase()===k}
+    aboTrips(0).forEach(function(x){
+      if(!x.items.some(hit))return;n++;
+      save('abo',Object.assign({},x,{items:nn?x.items.map(function(t){return hit(t)?nn:t}):x.items.filter(function(t){return !hit(t)})}));
+    });
+    return n;
+  }
   function aboRow(l){
     var on=stOpen==='abo',box=h('div',{class:'trips'});
     var out=[h('div',{class:'st-info'},h('button',{type:'button',class:'st-name','aria-expanded':String(on),onclick:function(){stOpen=on?'':'abo';stTrip={k:'',off:{}};renderStats()}},'Gemüseabo'),
@@ -1339,7 +1349,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function storesCard(s0){
     var days={},card=h('div',{class:'card'},h('h3',null,'Läden'));
     S.shopping.forEach(function(i){if(i.store&&i.doneAt&&i.doneAt>=s0)(days[i.store]=days[i.store]||{})[new Date(i.doneAt).toDateString()]=1});
-    var ab=S.abo.filter(function(x){return x.id!=='aktuell'&&x.at>=s0&&Array.isArray(x.items)&&x.items.length}).sort(function(p,q){return q.at-p.at});
+    var ab=aboTrips(s0);
     function n(x){return x.id==='abo'?ab.length:Object.keys(days[x.id]||{}).length}
     S.stores.concat(ab.length?[{id:'abo',name:'Gemüseabo'}]:[]).sort(function(p,q){return n(q)-n(p)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
       if(x.id==='abo'){aboRow(ab).forEach(function(e){card.append(e)});return}
@@ -1440,6 +1450,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 
     /* Einkauf */
     var bought=S.shopping.filter(function(i){return i.doneAt&&i.doneAt>=s0});
+    aboTrips(s0).forEach(function(x){x.items.forEach(function(t){bought.push({text:String(t),doneAt:x.at})})});
     var cs=h('div',{class:'card'},h('h3',null,'Einkauf'));
     cs.append(h('div',{class:'tiles'},tile(bought.length,'Artikel gekauft'),tile(top(bought.map(function(i){return i.text}),999).length,'verschiedene Artikel')));
     if(stFix)box.append(fixCard());
