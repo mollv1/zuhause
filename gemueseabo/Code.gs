@@ -1,11 +1,12 @@
 /* Gemüseabo für die Zuhause-App (Google Apps Script)
    Läuft im eigenen Postfach, das nur die Abo-Mails bekommt. Stündlich: neuste Abo-Mail suchen,
-   bekannte Gemüsenamen herauslesen, nur diese Namen in die App eintragen. Der Mailtext verlässt das Postfach nicht.
+   bekannte Gemüsenamen herauslesen, nur diese Namen und die Mengen in die App eintragen. Der Mailtext verlässt das Postfach nicht.
    Das Programm meldet sich mit einem eigenen Konto an, das nur abo/aktuell schreiben und nichts lesen darf.
    Einrichten: oben «einrichten» wählen, «Ausführen» tippen, den Text aus dem Protokoll in die Firebase-Regeln kopieren. */
 var API_KEY = 'AIzaSyDPDxSlSycUm-yE0tQI-KQb7XiEHXReHUE'; // öffentlich, steht auch in firebase-config.js
 var PROJEKT = 'zuhause-e400f';
 var TAGE = 14;     // so alt darf die Mail höchstens sein
+var FASSUNG = ' v2'; // erhöhen, damit die aktuelle Mail nochmals eingetragen wird
 var SHOP = /haenni-noflen\.ch/i; // muss im Absender oder im Text stehen, so zählen auch weitergeleitete Mails
 
 /* Name in der App: Schreibweisen ohne Umlaute, zwei Wörter zusammengeschrieben, «=» davor: nur als ganzes Wort */
@@ -60,6 +61,25 @@ function gemueseAus(text) {
   return out;
 }
 
+/* Menge zum Namen. In der Mail steht hinter jedem Artikel «0,6 Kg x 3,40 CHF». */
+function mengenAus(text) {
+  var re = /(\d+(?:[.,]\d+)?)\s*([a-zäöü]{1,10})\.?[\s>]*[x×][\s>]*\d+[.,]\d+[\s>]*CHF/gi, m, von = 0, je = {}, out = {};
+  while ((m = re.exec(text))) {
+    var n = gemueseAus(text.slice(von, m.index)).pop(), z = parseFloat(m[1].replace(',', '.')), e = m[2];
+    von = re.lastIndex;
+    if (!n || !(z > 0)) continue;
+    if (/^kg$/i.test(e)) { e = 'g'; z *= 1000; } else if (/^(g|gr)$/i.test(e)) e = 'g';
+    je[n] = je[n] || {}; je[n][e] = (je[n][e] || 0) + z; // zweimal Randen: zusammenzählen
+  }
+  Object.keys(je).forEach(function (n) {
+    out[n] = Object.keys(je[n]).map(function (e) {
+      var z = je[n][e], kg = e === 'g' && z >= 1000;
+      return Math.round((kg ? z / 1000 : z) * 100) / 100 + ' ' + (kg ? 'kg' : e);
+    }).join(' + ');
+  });
+  return out;
+}
+
 /* «Liefertag … Dienstag, 29.12.» als Zeitpunkt, 0 ohne Angabe. Das Jahr steht nicht in der Mail, es zählt das nächstliegende. */
 function liefertag(text, gesendet) {
   var m = /Liefertag[\s\S]*?\b(\d{1,2})\.\s?(\d{1,2})\./i.exec(text);
@@ -77,7 +97,8 @@ function neusteAboMail() {
       if (at < ab || /rechnung|mahnung/i.test(m.getSubject())) return; // die Rechnung zählt den ganzen Monat auf
       var text = m.getPlainBody();
       if (!SHOP.test(m.getFrom()) && !SHOP.test(text)) return;
-      var tag = liefertag(text, at), g = gemueseAus(text);
+      var tag = liefertag(text, at), mg = mengenAus(text);
+      var g = gemueseAus(text).map(function (n) { return mg[n] ? n + ', ' + mg[n] : n; }); // «Birnen, 4 Stk»
       if (tag && g.length) alle.push({ id: m.getId(), gesendet: at, at: tag, items: g }); // ohne Liefertag ist es keine Abo-Mail
     });
   });
@@ -101,7 +122,7 @@ function konto(art, mail, pw) {
 function abholen() {
   var p = PropertiesService.getScriptProperties(), m = neusteAboMail();
   if (!m) { console.log('Keine Abo-Mail zu einer Lieferung bis heute gefunden.'); return; }
-  if (p.getProperty('letzte') === m.id) { console.log('Schon eingetragen: ' + m.items.join(', ')); return; }
+  if (p.getProperty('letzte') === m.id + FASSUNG) { console.log('Schon eingetragen: ' + m.items.join(', ')); return; }
   var tok = konto('signInWithPassword', p.getProperty('mail'), p.getProperty('pw')).idToken;
   anfrage('https://firestore.googleapis.com/v1/projects/' + PROJEKT + '/databases/(default)/documents/abo/aktuell', {
     method: 'patch', headers: { Authorization: 'Bearer ' + tok },
@@ -110,7 +131,7 @@ function abholen() {
       at: { integerValue: String(m.at) }, ts: { integerValue: String(Date.now()) }
     } })
   });
-  p.setProperty('letzte', m.id);
+  p.setProperty('letzte', m.id + FASSUNG);
   console.log('Eingetragen: ' + m.items.join(', '));
 }
 

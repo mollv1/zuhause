@@ -1322,13 +1322,16 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     return card;
   }
   /* Lieferungen vom Gemüseabo stehen wie ein Laden in der Statistik. In «Wie oft gekauft» zählen sie mit, bei «Fast vergessen?» nicht. */
+  /* «Birnen, 4 Stk»: Name und Menge */
+  function aboItem(t){t=String(t);var i=t.indexOf(', ');return i<0?{n:t,q:''}:{n:t.slice(0,i),q:t.slice(i+2)}}
   function aboTrips(s0){return S.abo.filter(function(x){return x.id!=='aktuell'&&x.at>=s0&&Array.isArray(x.items)&&x.items.length}).sort(function(p,q){return q.at-p.at})}
   /* Umbenennen (nn) oder Löschen (ohne nn) eines Artikels in allen Lieferungen */
   function aboFix(k,nn){
-    var n=0;function hit(t){return String(t).toLowerCase()===k}
+    var n=0;function hit(t){return aboItem(t).n.toLowerCase()===k}
+    if(nn)nn=nn.replace(/,\s*/g,' ');
     aboTrips(0).forEach(function(x){
       if(!x.items.some(hit))return;n++;
-      save('abo',Object.assign({},x,{items:nn?x.items.map(function(t){return hit(t)?nn:t}):x.items.filter(function(t){return !hit(t)})}));
+      save('abo',Object.assign({},x,{items:nn?x.items.map(function(t){var q=aboItem(t).q;return hit(t)?nn+(q?', '+q:''):t}):x.items.filter(function(t){return !hit(t)})}));
     });
     return n;
   }
@@ -1344,7 +1347,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       var k='abo-'+x.id,o=stTrip.k===k;
       box.append(h('button',{type:'button',class:'trip','aria-expanded':String(o),onclick:function(){stTrip={k:o?'':k,off:{}};renderStats()}},
         h('span',null,new Date(x.at).toLocaleDateString('de-CH',{weekday:'short',day:'numeric',month:'numeric'})),h('em',null,x.items.length+' Artikel')));
-      if(o)x.items.forEach(function(t){box.append(h('div',{class:'trip-i'},h('span',null,String(t))))});
+      if(o)x.items.forEach(function(t){var a=aboItem(t);box.append(h('div',{class:'trip-i'},h('span',null,a.n),a.q?h('em',null,a.q):null))});
     });
     out.push(box);return out;
   }
@@ -1453,7 +1456,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 
     /* Einkauf */
     var bought=S.shopping.filter(function(i){return i.doneAt&&i.doneAt>=s0});
-    aboTrips(s0).forEach(function(x){x.items.forEach(function(t){bought.push({text:String(t),doneAt:x.at})})});
+    aboTrips(s0).forEach(function(x){x.items.forEach(function(t){bought.push({text:aboItem(t).n,doneAt:x.at})})});
     var cs=h('div',{class:'card'},h('h3',null,'Einkauf'));
     cs.append(h('div',{class:'tiles'},tile(bought.length,'Artikel gekauft'),tile(top(bought.map(function(i){return i.text}),999).length,'verschiedene Artikel')));
     if(stFix)box.append(fixCard());
@@ -2091,7 +2094,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function aboFood(){
     var a=S.abo.filter(function(x){return x.id==='aktuell'&&x.at>Date.now()-RECENT&&Array.isArray(x.items)})[0],o=[];
     (a?a.items:[]).forEach(function(n){
-      n=String(n);var v=VEG.filter(function(g){return g[0]===n.toLowerCase()})[0];o=o.concat(v||[n]);
+      var a=aboItem(n),v=VEG.filter(function(g){return g[0]===a.n.toLowerCase()})[0];(v||[a.n]).forEach(function(t){o.push({t:t,q:a.q})});
     });
     return o;
   }
@@ -2100,8 +2103,8 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     S.shopping.forEach(function(i){if(!i.done&&!i.archived)on.push(i.text);else if(i.doneAt>t0)got.push(i.text)});
     (r.ing||[]).forEach(function(i){
       if(isSmall(i))return;
-      function hit(t){return sameFood(t,i.name)}
-      if(got.some(hit))o.have.push(i);else if(abo.some(hit))o.abo.push(i);else if(!on.some(hit))o.miss.push(i);
+      var ab;function hit(t){return sameFood(t,i.name)}
+      if(got.some(hit))o.have.push(i);else if(ab=abo.filter(function(a){return hit(a.t)})[0])o.abo.push({name:i.name+(ab.q?' ('+ab.q+')':'')});else if(!on.some(hit))o.miss.push(i);
     });
     return o;
   }
