@@ -427,16 +427,20 @@ public class WidgetTest {
         places.setProviderEnabled("gps", true);
         assertTrue(l.handleExtraCommand(c, WebService.Locations.START, exact, to).getBoolean("success"));
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        l.onLocationChanged(at(46.1, 90));
-        assertEquals(1, got.size()); // noch zu ungenau
-        l.onLocationChanged(at(46.2, 12));
+        l.onLocationChanged(at(46.2, 90)); // sofort weitergeben, die Web-App wartet selbst auf den besten
         assertEquals("onNewLocationAvailable 46.2", got.get(1));
 
         l.handleExtraCommand(c, WebService.Locations.START, exact, to);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        l.onLocationChanged(at(46.3, 90));
-        org.robolectric.shadows.ShadowLooper.idleMainLooper(9, java.util.concurrent.TimeUnit.SECONDS);
-        assertEquals("onNewLocationAvailable 46.3", got.get(2)); // nach acht Sekunden der beste
+        android.location.Location old = at(46.3, 20);
+        old.setElapsedRealtimeNanos(android.os.SystemClock.elapsedRealtimeNanos());
+        places.setLastKnownLocation("gps", old);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(6, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals("onNewLocationAvailable 46.3", got.get(2)); // nach fünf Sekunden der letzte bekannte
+        places.setLastKnownLocation("gps", null);
+        l.handleExtraCommand(c, WebService.Locations.START, exact, to);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(13, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals("onNewLocationError null", got.remove(3));
         l.handleExtraCommand(c, WebService.Locations.STOP, new android.os.Bundle(), null);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         l.onLocationChanged(at(46.4, 5));

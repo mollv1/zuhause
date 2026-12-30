@@ -8,6 +8,7 @@ import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import java.util.function.Consumer;
 
@@ -54,7 +55,30 @@ final class Place implements LocationListener {
     private void finish() {
         if (over) return;
         cancel();
+        if (best == null) best = last(m);
         done.accept(best != null && best.getAccuracy() <= USABLE ? best : null);
+    }
+
+    /** Der neuste bekannte Standort, höchstens zwei Minuten alt. Pro Sekunde Alter gilt er einen Meter ungenauer. */
+    @SuppressLint("MissingPermission")
+    static Location last(LocationManager m) {
+        Location best = null;
+        for (String provider : m.getProviders(true)) {
+            try {
+                Location l = m.getLastKnownLocation(provider);
+                if (l == null || !l.hasAccuracy() || age(l) > 120) continue;
+                l = new Location(l);
+                l.setAccuracy(l.getAccuracy() + age(l));
+                if (best == null || l.getAccuracy() < best.getAccuracy()) best = l;
+            } catch (SecurityException | IllegalArgumentException e) {
+                // nur ungefährer Standort erlaubt oder Quelle nicht vorhanden
+            }
+        }
+        return best;
+    }
+
+    static long age(Location l) {
+        return Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L);
     }
 
     @Override

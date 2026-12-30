@@ -2,6 +2,7 @@ package io.github.mollv1.zuhause;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -29,14 +30,13 @@ public class WebService extends DelegationService {
 
     static final class Locations implements ExtraCommandHandler, LocationListener {
         static final String CHECK = "checkAndroidLocationPermission", START = "startLocation", STOP = "stopLocation";
-        private static final float GOOD = 30; // Meter
-        private static final long PATIENCE = 8_000L; // die Web-App wartet zwölf Sekunden
+        private static final long PATIENCE = 5_000L, LIMIT = 12_000L; // die Web-App wartet insgesamt 24 Sekunden
 
         private final Handler h = new Handler(Looper.getMainLooper());
+        private final Handler timer = new Handler(Looper.getMainLooper()); // eigener, damit stop() keinen wartenden Befehl löscht
         private LocationManager m;
         private TrustedWebActivityCallbackRemote to;
-        private Location best;
-        private boolean waiting;
+        private boolean found;
 
         @Override
         public Bundle handleExtraCommand(Context c, String command, Bundle args, TrustedWebActivityCallbackRemote callback) {
@@ -45,10 +45,9 @@ public class WebService extends DelegationService {
             r.putBoolean(EXTRA_COMMAND_SUCCESS, known);
             if (!known) return r;
             Context app = c.getApplicationContext();
-            boolean exact = args != null && args.getBoolean("enableHighAccuracy");
             h.post(() -> {
                 if (CHECK.equals(command)) check(app, callback);
-                else if (START.equals(command)) start(app, callback, exact);
+                else if (START.equals(command)) start(app, callback);
                 else stop();
             });
             return r;
@@ -75,7 +74,7 @@ public class WebService extends DelegationService {
         }
 
         @SuppressLint("MissingPermission")
-        private void start(Context c, TrustedWebActivityCallbackRemote callback, boolean exact) {
+        private void start(Context c, TrustedWebActivityCallbackRemote callback) {
             stop();
             to = callback;
             m = c.getSystemService(LocationManager.class);
@@ -90,38 +89,58 @@ public class WebService extends DelegationService {
                 }
             }
             if (n == 0) {
-                Bundle b = new Bundle();
-                b.putString("message", "Standort ist ausgeschaltet"); // Text wertet die Web-App aus
-                send(to, "onNewLocationError", b); // so heisst es in Chrome, nicht wie in android-browser-helper
+                error("Standort ist ausgeschaltet");
                 return;
             }
-            waiting = exact;
-            if (exact) h.postDelayed(patience, PATIENCE);
+            timer.postDelayed(() -> {
+                Location l = found ? null : Place.last(m);
+                if (l == null) return;
+                l.setTime(System.currentTimeMillis()); // das Alter steckt schon in der Genauigkeit
+                found = true;
+                give(l);
+            }, PATIENCE);
+            timer.postDelayed(() -> {
+                if (!found) error(why(c));
+            }, LIMIT);
         }
 
-        private final Runnable patience = () -> {
-            waiting = false;
-            if (best != null) give(best);
-        };
+        private void error(String message) {
+            Bundle b = new Bundle();
+            b.putString("message", message); // Text wertet die Web-App aus
+            send(to, "onNewLocationError", b); // so heisst es in Chrome, nicht wie in android-browser-helper
+        }
+
+        /** Hilft bei der Fehlersuche: welche Quellen es gibt, was erlaubt ist und ob die App als sichtbar gilt. */
+        @SuppressLint("MissingPermission")
+        private String why(Context c) {
+            StringBuilder s = new StringBuilder("Kein Signal: ");
+            for (String provider : m.getProviders(true)) {
+                Location l = null;
+                try {
+                    l = m.getLastKnownLocation(provider);
+                } catch (SecurityException | IllegalArgumentException e) {
+                    // ohne Angabe
+                }
+                s.append(provider).append(' ').append(l == null ? "leer" : Place.age(l) + " s").append(", ");
+            }
+            ActivityManager.RunningAppProcessInfo i = new ActivityManager.RunningAppProcessInfo();
+            ActivityManager.getMyMemoryState(i);
+            boolean exact = c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            return s.append(exact ? "genau" : allowed(c) ? "ungefähr" : "nicht erlaubt").append(", Stufe ").append(i.importance).toString();
+        }
 
         private void stop() {
-            h.removeCallbacks(patience);
+            timer.removeCallbacksAndMessages(null);
             if (m != null) m.removeUpdates(this);
             to = null;
-            best = null;
-            waiting = false;
+            found = false;
         }
 
-        /** Beim genauen Standort zuerst auf einen guten warten, danach den besten nehmen. */
+        /** Jeden Standort sofort weitergeben, die Web-App wartet selbst auf den besten. */
         @Override
         public void onLocationChanged(Location l) {
             if (to == null || Math.abs(System.currentTimeMillis() - l.getTime()) > 60_000L) return;
-            if (best == null || l.getAccuracy() <= best.getAccuracy()) best = l;
-            if (waiting && best.getAccuracy() > GOOD) return;
-            if (waiting) {
-                waiting = false;
-                h.removeCallbacks(patience);
-            }
+            found = true;
             give(l);
         }
 
