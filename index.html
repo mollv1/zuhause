@@ -256,6 +256,9 @@ details.rcp li.it{padding:9px 2px}
 #s-sug[hidden]{display:none}
 #s-sug::-webkit-scrollbar,#s-chips::-webkit-scrollbar{display:none}
 #s-sug .chip,#s-chips .chip{flex:none;white-space:nowrap}
+#t-sug{height:40px;margin:4px 0 0;gap:4px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#t-sug::-webkit-scrollbar{display:none}
+#t-sug .chip{flex:none;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;padding:5px 11px}
 /* Einkauf, To-dos und Rezepte: hinzugefügt wird unten über der Navigation, damit die Liste Platz hat */
 #s-pills{padding:4px 2px}
 .topbar{display:flex;gap:8px;margin:4px 0 8px}
@@ -414,6 +417,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       <button class="pri" id="t-add" aria-label="Hinzufügen">+</button>
     </div>
     <div class="sheet-more" hidden>
+    <div class="chips" id="t-sug" role="group" aria-label="Vorschläge"></div>
     <div class="opts">
       <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg><select id="t-for" aria-label="Für"><option value="me">Für mich</option><option value="shared">Alle</option></select></span>
       <span class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 4 2.5 4H6"/></svg><select id="t-prio" aria-label="Wichtigkeit"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></span>
@@ -1152,6 +1156,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* 0 überfällig und hoch, 1 überfällig, 2 hoch, 3 mittel, 4 niedrig */
   function todoGroup(t,today){var p=+t.prio||2;return t.due&&t.due<today?(p===1?0:1):p+1}
   function renderTodos(){
+    updateTSug();
     if(sliding||editBusy('#t-list'))return;
     buildSeg();
     var list=S.todos.filter(function(t){return inList('todos',t)&&!t.archived&&!t.done&&fmatch(t)});
@@ -1177,6 +1182,52 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(!open.length)ul.append(h('li',{class:'empty'},'Nichts offen. Gut gemacht!'));
     open.forEach(function(t){ul.append(editing&&editing.coll==='todos'&&editing.id===t.id?editorTodo(t):row(t))});
     fillFor();renderHH();
+  }
+  /* Vorschläge beim Schreiben: zuerst eigene To-dos (auch erledigte), dann übliche Aufgaben im Haushalt.
+     Gross- und Kleinschreibung, Umlaute und die Reihenfolge der Wörter spielen beim Suchen keine Rolle. */
+  var TASKS=('PET entsorgen|Karton entsorgen|Altpapier entsorgen|Glas entsorgen|Alu und Dosen entsorgen|Plastik entsorgen|Batterien entsorgen|Grüngut entsorgen|'+
+    'Sperrgut entsorgen|Altkleider entsorgen|Elektroschrott entsorgen|Altöl entsorgen|Medikamente entsorgen|Abfall rausbringen|Kompost rausbringen|'+
+    'Staubsaugen|Boden aufnehmen|Bad putzen|WC putzen|Küche putzen|Dusche putzen|Fenster putzen|Kühlschrank putzen|Backofen putzen|Balkon putzen|Auto waschen|Abstauben|Aufräumen|Keller aufräumen|'+
+    'Wäsche waschen|Wäsche aufhängen|Wäsche zusammenlegen|Bettwäsche wechseln|Bügeln|Abwaschen|Geschirrspüler ausräumen|Geschirrspüler einräumen|Kaffeemaschine entkalken|Wasserkocher entkalken|'+
+    'Pflanzen giessen|Pflanzen umtopfen|Rasen mähen|Unkraut jäten|Paket abholen|Paket aufgeben|Paket zurückschicken|Briefkasten leeren|Post abholen|'+
+    'Rechnungen bezahlen|Steuererklärung machen|Arzttermin abmachen|Zahnarzttermin abmachen|Coiffeurtermin abmachen|Tisch reservieren|Ferien buchen|Geschenk besorgen|Geburtstagskarte schreiben|'+
+    'Einkaufen gehen|Velo pumpen|Velo reparieren|Reifen wechseln|Auto tanken|Glühbirne wechseln|Rauchmelder testen').split('|');
+  var VERBS='entsorgen putzen reparieren abholen zurückbringen zurückschicken bezahlen aufräumen waschen wechseln bestellen besorgen anrufen buchen reservieren abmachen verlängern kündigen'.split(' ');
+  function fold(s){return String(s).toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+  var TASKKEY={};TASKS.forEach(function(l){TASKKEY[fold(l)]=l});
+  function sugTodo(v){
+    var q=fold(v),qs=q?q.split(' '):[],open={},m={};
+    S.todos.forEach(function(t){
+      var l=String(t.text||'').trim(),k=fold(l);if(!k||l.length>60)return;
+      if(!t.done&&!t.archived&&inList('todos',t))open[k]=1;
+      var o=m[k]||(m[k]={k:k,l:l,n:0,last:-1,i:0}),at=t.doneAt||t.ts||0;
+      o.n++;if(at>o.last){o.last=at;o.l=TASKKEY[k]||l}
+    });
+    TASKS.forEach(function(l,i){var k=fold(l);if(m[k])m[k].i=i;else m[k]={k:k,l:l,n:0,last:0,i:i}});
+    function rank(o){
+      if(o.k.indexOf(q)===0)return 0;
+      var ws=o.k.split(' ');
+      if(qs.every(function(x){return ws.some(function(w){return w.indexOf(x)===0})}))return 1;
+      return qs.every(function(x){return x.length>2&&o.k.indexOf(x)>=0})?2:9; // «papier» findet «Altpapier»
+    }
+    var out=Object.keys(m).map(function(k){var o=m[k];o.r=rank(o);return o})
+      .filter(function(o){return o.r<9&&!open[o.k]&&o.l!==v.trim()})
+      .sort(function(a,b){return a.r-b.r||b.n-a.n||b.last-a.last||a.i-b.i}).slice(0,8).map(function(o){return o.l});
+    /* Unbekannte Sache, angefangenes Verb: «Sofa ent» wird zu «Sofa entsorgen» */
+    var w=v.trim().match(/^(.*\S)\s+(\S{2,})$/);
+    if(!out.length&&w&&!open[q])VERBS.forEach(function(x){if(fold(x)!==fold(w[2])&&fold(x).indexOf(fold(w[2]))===0&&!open[fold(w[1]+' '+x)])out.push(w[1]+' '+x)});
+    return out;
+  }
+  var tSugKey=null;
+  function updateTSug(){
+    var box=$('#t-sug'),list=sugTodo($('#t-text').value),key=list.join('\n');
+    if(key===tSugKey)return;tSugKey=key;
+    box.replaceChildren();box.scrollLeft=0;
+    list.forEach(function(l){
+      box.append(h('button',{type:'button',class:'chip',onmousedown:function(e){e.preventDefault()},onclick:function(){
+        var i=$('#t-text');i.value=l;i.focus();i.setSelectionRange(l.length,l.length);updateTSug();
+      }},l));
+    });
   }
   function editorTodo(t){
     var tx=h('input',{type:'text',maxlength:'120','aria-label':'To-do'});tx.value=t.text;
@@ -1612,9 +1663,10 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   });
   function addTodo(){
     var i=$('#t-text'),v=i.value.trim();if(!v)return;
+    v=TASKKEY[fold(v)]===undefined||/[^\p{L}\p{N} ]/u.test(v)?v:TASKKEY[fold(v)]; // «pet entsorgen» wird «PET entsorgen»
     var f=$('#t-for').value,owner=(f==='me'||f==='shared')?me:f;
     saveTodo({id:uid(),by:me,text:v,done:false,owner:owner,shared:f==='shared',prio:+$('#t-prio').value,ts:Date.now(),list:curList('todos').id,due:$('#t-due').value||null,repeat:$('#t-rep').value||null},true);
-    i.value='';toast('To-do hinzugefügt');
+    i.value='';updateTSug();toast('To-do hinzugefügt');
   }
   $('#t-add').addEventListener('mousedown',function(e){e.preventDefault()}); // Tastatur bleibt offen
   $('#t-add').addEventListener('click',function(){
@@ -1623,6 +1675,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   });
   $('#t-due-x').addEventListener('click',function(){$('#t-due').value=''});
   $('#t-text').addEventListener('keydown',function(e){if(e.key==='Enter')addTodo()});
+  $('#t-text').addEventListener('input',updateTSug);
   document.querySelectorAll('#st-seg button').forEach(function(b){b.addEventListener('click',function(){range=+b.dataset.r;stEdit='';renderStats()})});
   $('#rem').addEventListener('click',function(){location.hash='#todos'});
 
