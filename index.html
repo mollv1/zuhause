@@ -1321,12 +1321,28 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     fill();card.append(q,box,h('p',{class:'hint',style:'margin-bottom:0'},'Antippen zeigt alle Daten.'));
     return card;
   }
+  /* Lieferungen vom Gemüseabo stehen wie ein Laden in der Statistik. Nur ansehen: in «Wie oft gekauft» und «Fast vergessen?» zählen sie nicht. */
+  function aboRow(l){
+    var on=stOpen==='abo',box=h('div',{class:'trips'});
+    var out=[h('div',{class:'st-info'},h('button',{type:'button',class:'st-name','aria-expanded':String(on),onclick:function(){stOpen=on?'':'abo';stTrip={k:'',off:{}};renderStats()}},'Gemüseabo'),
+      h('em',null,l.length+(l.length===1?' Lieferung':' Lieferungen')))];
+    if(!on)return out;
+    l.slice(0,20).forEach(function(x){
+      var k='abo-'+x.id,o=stTrip.k===k;
+      box.append(h('button',{type:'button',class:'trip','aria-expanded':String(o),onclick:function(){stTrip={k:o?'':k,off:{}};renderStats()}},
+        h('span',null,new Date(x.at).toLocaleDateString('de-CH',{weekday:'short',day:'numeric',month:'numeric'})),h('em',null,x.items.length+' Artikel')));
+      if(o)x.items.forEach(function(t){box.append(h('div',{class:'trip-i'},h('span',null,String(t))))});
+    });
+    out.push(box);return out;
+  }
   /* Ein Einkauf ist ein Tag, an dem in diesem Laden etwas abgehakt wurde. */
   function storesCard(s0){
     var days={},card=h('div',{class:'card'},h('h3',null,'Läden'));
     S.shopping.forEach(function(i){if(i.store&&i.doneAt&&i.doneAt>=s0)(days[i.store]=days[i.store]||{})[new Date(i.doneAt).toDateString()]=1});
-    function n(x){return Object.keys(days[x.id]||{}).length}
-    S.stores.slice().sort(function(p,q){return n(q)-n(p)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
+    var ab=S.abo.filter(function(x){return x.id!=='aktuell'&&x.at>=s0&&Array.isArray(x.items)&&x.items.length}).sort(function(p,q){return q.at-p.at});
+    function n(x){return x.id==='abo'?ab.length:Object.keys(days[x.id]||{}).length}
+    S.stores.concat(ab.length?[{id:'abo',name:'Gemüseabo'}]:[]).sort(function(p,q){return n(q)-n(p)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
+      if(x.id==='abo'){aboRow(ab).forEach(function(e){card.append(e)});return}
       if(x.id===stEdit){card.append(editorStore(x));return}
       card.append(h('div',{class:'st-info'},h('button',{type:'button',class:'st-name','aria-expanded':String(stOpen===x.id),onclick:function(){stOpen=stOpen===x.id?'':x.id;stTrip={k:'',off:{}};renderStats()}},x.name),h('em',null,n(x)+(n(x)===1?' Einkauf':' Einkäufe')),
         h('button',{type:'button',class:'st-pen','aria-label':x.name+' bearbeiten',onclick:function(){if(document.activeElement)document.activeElement.blur();stEdit=x.id;renderStats()}},'✎')));
@@ -2050,6 +2066,13 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* Gemüse aus der Abo-Mail (Firestore abo/aktuell, geschrieben von gemueseabo/Code.gs) */
   var VEG=[['rüebli','karotte','möhre'],['peperoni','paprika'],['zucchetti','zucchini'],['randen','rande','rote bete'],['wirz','wirsing'],
     ['broccoli','brokkoli'],['nüsslisalat','nüssler','feldsalat'],['federkohl','grünkohl'],['mangold','krautstiel'],['weisskohl','weisskabis','kabis','spitzkohl','spitzkabis'],['shiitake','shii take','pilze'],['champignons','pilze'],['rotkohl','rotkabis'],['peterli','petersilie']];
+  /* abo/aktuell wird jede Woche überschrieben. Die App hebt jede Lieferung unter ihrem Datum auf (abo/dJJJJMMTT), auf beiden Handys gleich. */
+  function keepAbo(){
+    var a=S.abo.filter(function(x){return x.id==='aktuell'&&x.at&&Array.isArray(x.items)&&x.items.length})[0];if(!a||!db)return;
+    var d=new Date(a.at),id='d'+(d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate());
+    var old=S.abo.filter(function(x){return x.id===id})[0];
+    if(!old||(old.ts||0)<(a.ts||0))save('abo',{id:id,at:a.at,ts:a.ts||0,items:a.items});
+  }
   function aboFood(){
     var a=S.abo.filter(function(x){return x.id==='aktuell'&&x.at>Date.now()-RECENT&&Array.isArray(x.items)})[0],o=[];
     (a?a.items:[]).forEach(function(n){
@@ -2286,10 +2309,14 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     arm($('#rs-stats'),'Statistik zurücksetzen','Statistik wirklich löschen? Nochmal tippen',async function(){
       var a=await wipe('shopping',function(i){return i.done||i.archived||i.doneAt});
       var b=await wipe('todos',function(t){return t.done||t.archived});
+      /* Die aktuelle Lieferung leer aufbewahren, sonst legt keepAbo sie gleich wieder an */
+      var ak=S.abo.filter(function(x){return x.id==='aktuell'})[0];
+      S.abo.filter(function(x){return x.id!=='aktuell'&&ak&&x.at===ak.at}).forEach(function(x){save('abo',Object.assign({},x,{items:[]}))});
+      await wipe('abo',function(x){return x.id!=='aktuell'&&!(ak&&x.at===ak.at)});
       toast('Statistik zurückgesetzt ('+(a+b)+' Einträge)');
     });
     arm($('#rs-all'),'Alles zurücksetzen','Wirklich ALLES löschen? Nochmal tippen',async function(){
-      await wipe('shopping',function(){return true});await wipe('todos',function(){return true});await wipe('lists',function(){return true});await wipe('recipes',function(){return true});await wipe('stores',function(){return true});await wipe('icons',function(){return true});
+      await wipe('shopping',function(){return true});await wipe('todos',function(){return true});await wipe('lists',function(){return true});await wipe('recipes',function(){return true});await wipe('stores',function(){return true});await wipe('abo',function(){return true});await wipe('icons',function(){return true});
       cur.shopping=DEF.shopping.id;cur.todos=DEF.todos.id;saveCur();panel.shopping=panel.todos=null;
       buildPanel('shopping');buildPanel('todos');render();toast('Alles zurückgesetzt');
     });
@@ -2409,6 +2436,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       if(!gotData){gotData=true;clearTimeout(loadT);setSync('Gemeinsam synchronisiert',true)}
       resolveNames();mirror();render();renderAcct();
       if(coll==='shopping')dropNotes();
+      if(coll==='abo')keepAbo();
       if(coll==='trips')followWidget();
       if(coll==='trips'||coll==='stores')followTrip();
     },function(e){
