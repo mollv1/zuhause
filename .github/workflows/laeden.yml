@@ -1,0 +1,31 @@
+name: Ladenverzeichnis
+# Holt die Läden der Schweiz aus OpenStreetMap, damit die App sie ohne Kartendienst erkennt.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['werkzeug/laeden.py', '.github/workflows/laeden.yml']
+  schedule:
+    - cron: '17 3 2 * *'
+permissions:
+  contents: write
+jobs:
+  laeden:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install osmium
+      - run: curl -fsSL --retry 5 -o /tmp/schweiz.osm.pbf https://download.geofabrik.de/europe/switzerland-latest.osm.pbf
+      - run: python werkzeug/laeden.py /tmp/schweiz.osm.pbf laeden
+      - run: test "$(ls laeden/*.json | wc -l)" -gt 50
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add laeden
+          git diff --cached --quiet && exit 0
+          git commit -m "Ladenverzeichnis aktualisiert"
+          git pull --rebase
+          git push
