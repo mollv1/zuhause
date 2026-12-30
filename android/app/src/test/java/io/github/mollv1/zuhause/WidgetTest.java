@@ -264,12 +264,20 @@ public class WidgetTest {
                 + "{'members':[{'role':'outer','geometry':[{'lat':46.75,'lon':7.62},{'lat':46.75,'lon':7.63},{'lat':46.751,'lon':7.63},{'lat':46.75,'lon':7.62}]}],'tags':{'name':'Weit'}}]}";
         java.util.List<Shops.Shop> shops = Shops.parse(new JSONObject(map), 46.7580, 7.6280);
         JSONArray saved = new JSONArray("[{'id':'m','name':'Migros Bälliz'},{'id':'c','name':'Coop City','lat':46.7580,'lng':7.6285}]");
-        assertEquals("m", Shops.choose(46.7580, 7.6280, saved, shops, "").getString("id"));
-        assertEquals("eben beendet", "c", Shops.choose(46.7580, 7.6280, saved, shops, "m").getString("id"));
-        JSONObject fresh = Shops.choose(46.7580, 7.6280, new JSONArray(), shops, "");
+        assertEquals("m", Shops.choose(46.7580, 7.6280, saved, shops, "", 10).getString("id"));
+        assertEquals("eben beendet", "c", Shops.choose(46.7580, 7.6280, saved, shops, "m", 10).getString("id"));
+        JSONObject fresh = Shops.choose(46.7580, 7.6280, new JSONArray(), shops, "", 10);
         assertEquals("Migros", fresh.getString("name"));
         assertFalse(fresh.has("id"));
-        assertEquals(null, Shops.choose(46.9, 7.4, saved, new java.util.ArrayList<>(), ""));
+        assertEquals(null, Shops.choose(46.9, 7.4, saved, new java.util.ArrayList<>(), "", 10));
+        // Ungenauer Standort 130 m daneben: erst mit passender Genauigkeit
+        java.util.List<Shops.Shop> none = new java.util.ArrayList<>();
+        assertEquals(null, Shops.choose(46.7580, 7.6302, saved, none, "", 10));
+        assertEquals("c", Shops.choose(46.7580, 7.6302, saved, none, "", 100).getString("id"));
+        // Gelernte Punkte entscheiden zwischen zwei Läden nebeneinander, auch wenn die Karte den anderen meint
+        JSONArray learned = new JSONArray("[{'id':'m','name':'Migros Bälliz','lat':46.7580,'lng':7.6280},"
+                + "{'id':'c','name':'Coop City','lat':46.7580,'lng':7.6285,'pts':'46.75800,7.62805,20;46.75801,7.62803,25;46.75799,7.62804,20'}]");
+        assertEquals("c", Shops.choose(46.7580, 7.6280, learned, shops, "", 20).getString("id"));
     }
 
     @Test

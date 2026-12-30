@@ -58,7 +58,7 @@ public class StartActivity extends Activity {
         new Thread(() -> {
             String name = null, problem = "Kein Laden erkannt";
             try {
-                if (!isFinishing()) name = Shopping.start(getApplicationContext(), l.getLatitude(), l.getLongitude(), list);
+                if (!isFinishing()) name = Shopping.start(getApplicationContext(), l.getLatitude(), l.getLongitude(), l.getAccuracy(), list);
             } catch (Exception e) {
                 problem = "Keine Verbindung";
             }

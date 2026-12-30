@@ -25,14 +25,14 @@ final class Shopping {
     }
 
     /** Sucht den Laden und startet dort den Einkauf. Liefert seinen Namen oder null, wenn keiner erkannt wurde. */
-    static String start(Context c, double lat, double lng, String list) throws IOException, JSONException {
+    static String start(Context c, double lat, double lng, double acc, String list) throws IOException, JSONException {
         Api.Session s = Api.login(Store.prefs(c).getString(Store.TOKEN, ""));
         if (!RefreshJob.flush(c)) throw new IOException("offline"); // frühere Haken gehören noch zum vorherigen Einkauf
         JSONArray stores = Api.all(s, "stores"), trips = Api.all(s, "trips");
         JSONObject me = Trip.byId(trips, s.uid);
         List<Shops.Shop> shops = Shops.near(lat, lng);
         long now = System.currentTimeMillis();
-        JSONObject x = Shops.choose(lat, lng, stores, shops, ended(s, me, now));
+        JSONObject x = Shops.choose(lat, lng, stores, shops, ended(s, me, now), acc);
         if (x == null) return null;
         for (int i = 0; !x.has("id") && i < stores.length(); i++) // gleichnamiger Laden, wie storeByName in der Web-App
             if (Shops.low(stores.getJSONObject(i).optString("name")).equals(Shops.low(x.getString("name")))) x = stores.getJSONObject(i);

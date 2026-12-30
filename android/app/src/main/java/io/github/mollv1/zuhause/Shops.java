@@ -19,9 +19,9 @@ final class Shops {
         Shop(String name, double dist, boolean main) { this.name = name; this.dist = dist; this.main = main; }
     }
 
-    /** Alle Läden der Karte im Umkreis von 120 m. Leer, wenn die Karte nicht antwortet. */
+    /** Alle Läden der Karte im Umkreis von 200 m. Leer, wenn die Karte nicht antwortet. */
     static List<Shop> near(double lat, double lng) {
-        String at = "(around:120," + lat + "," + lng + ")[shop][name];";
+        String at = "(around:200," + lat + "," + lng + ")[shop][name];";
         String q = "[out:json][timeout:8];(node" + at + "way" + at + "relation" + at + ");out geom 80;";
         for (String host : new String[]{"overpass-api.de", "overpass.private.coffee"}) // Ersatz, wenn die erste Karte nicht antwortet
             try {
@@ -55,9 +55,9 @@ final class Shops {
     }
 
     /** {id, …} für einen gespeicherten Laden, {name} für einen neuen aus der Karte oder null. */
-    static JSONObject choose(double lat, double lng, JSONArray stores, List<Shop> shops, String ended) throws JSONException {
+    static JSONObject choose(double lat, double lng, JSONArray stores, List<Shop> shops, String ended, double acc) throws JSONException {
         JSONObject best = null;
-        double sum = 1e9;
+        double sum = 1e9, far = 80 + Math.max(0, Math.min(100, acc - 20)); // ungenauer Standort: gespeicherte Läden dürfen weiter weg sein
         Set<String> used = new HashSet<>();
         for (int i = 0; i < stores.length(); i++) {
             JSONObject x = stores.getJSONObject(i);
@@ -65,8 +65,16 @@ final class Shops {
             double own = placed ? dist(lat, lng, x.getDouble("lat"), x.getDouble("lng")) : 1e9;
             Shop hit = !placed || own <= 300 ? match(x.optString("name"), shops) : null; // ohne Standort zählt nur die Karte
             if (hit != null) used.add(low(hit.name));
-            double d = hit != null ? hit.dist : own, p = d + (x.optString("id").equals(ended) ? 60 : 0);
-            if (d <= 80 && p < sum) {
+            double d = hit != null ? Math.min(hit.dist, own + 40) : own;
+            // gelernte Punkte früherer Einkäufe
+            List<Double> l = points(x.optString("pts"), lat, lng);
+            int n = Math.min(3, l.size()), near = 0;
+            double mean = 0;
+            for (int k = 0; k < n; k++) mean += l.get(k) / n;
+            for (double q : l) if (q <= 30) near++;
+            if (n > 0) d = Math.min(d, mean);
+            double p = d + (x.optString("id").equals(ended) ? 60 : 0) - 8 * Math.min(5, near);
+            if (d <= far && p < sum) {
                 best = x;
                 sum = p;
             }
@@ -78,6 +86,21 @@ final class Shops {
             sum = p;
         }
         return best;
+    }
+
+    /** Abstände zu den Punkten «Breite,Länge,Genauigkeit;…», der nächste zuerst. */
+    private static List<Double> points(String pts, double lat, double lng) {
+        List<Double> l = new ArrayList<>();
+        for (String t : pts.split(";")) {
+            String[] q = t.split(",");
+            try {
+                if (q.length > 1) l.add(dist(lat, lng, Double.parseDouble(q[0]), Double.parseDouble(q[1])));
+            } catch (NumberFormatException e) {
+                // unlesbarer Punkt
+            }
+        }
+        java.util.Collections.sort(l);
+        return l;
     }
 
     /** Der Laden der Karte, der zum gespeicherten Namen passt: möglichst viele gleiche Wörter, dann der nächste. */

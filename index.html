@@ -994,7 +994,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     },5000);
   }
   function checkItem(i){
-    if(activeStore()){SS.act=Date.now();saveSS();placeStore()}
+    if(activeStore()){SS.act=Date.now();saveSS();learnPlace()}
     save('shopping',Object.assign({},i,{done:true,doneAt:Date.now(),store:activeStore()||null,doneBy:me}));
     toast('Abgehakt',function(){
       var n=S.shopping.find(function(x){return x.id===i.id})||i;
@@ -1685,7 +1685,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     /* Antwortet genau einmal, auch wenn das Handy die Frage nach dem Standort nie beantwortet */
     var ok=cb,no=fail,over=false,wd=setTimeout(function(){end(no,'timeout')},24000);
     function end(f,v){if(over)return;over=true;clearTimeout(wd);f&&f(v)}
-    cb=function(c){end(ok,c)};fail=function(c){end(no,c)};
+    cb=function(c){SS.geo=1;end(ok,c)};fail=function(c){end(no,c)};
     function go(hi,last){
       navigator.geolocation.getCurrentPosition(function(p){cb(p.coords)},function(e){
         var c=e&&e.code;
@@ -1708,9 +1708,9 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     return inside?0:best;
   }
   var MAIN=/^(supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store)$/;
-  /* Alle Läden der Karte im Umkreis von 120 m: [{n,d,main}]. null, wenn die Karte nicht antwortet. */
+  /* Alle Läden der Karte im Umkreis von 200 m: [{n,d,main}]. null, wenn die Karte nicht antwortet. */
   function findShops(lat,lng,done){
-    var at='(around:120,'+lat+','+lng+')[shop][name];';
+    var at='(around:200,'+lat+','+lng+')[shop][name];';
     var q='[out:json][timeout:8];(node'+at+'way'+at+'relation'+at+');out geom 80;';
     if(typeof fetch!=='function'){done(null);return}
     var over=false,left=2,ctl=window.AbortController?new AbortController():null;
@@ -1746,18 +1746,39 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
   /* Wählt den Laden, bei dem man steht: {x: gespeicherter Laden} oder {n: Name aus der Karte} oder null.
      Gespeicherte Läden bekommen den Ort aus der Karte, wenn sie dort zu finden sind («Migros» passt zu «Migros Bälliz»).
-     Wer eben in einem Laden fertig eingekauft hat, ist beim nächsten Start eher im Laden daneben. */
-  function chooseStore(lat,lng,stores,shops,ended){
-    var NEAR=80,c=[],used={};
+     Dazu zählen die gelernten Punkte früherer Einkäufe: Wo schon oft eingekauft wurde, ist es wahrscheinlich wieder dieser Laden.
+     Bei ungenauem Standort (acc in Metern) darf ein gespeicherter Laden weiter weg sein.
+     Wer eben in einem Laden fertig eingekauft hat, ist beim nächsten Start eher im Laden daneben. Gleiche Regeln in Shops.java. */
+  function chooseStore(lat,lng,stores,shops,ended,acc){
+    var NEAR=80,far=NEAR+Math.max(0,Math.min(100,(acc||0)-20)),c=[],used={};
     stores.forEach(function(x){
       var own=x.lat==null?1e9:dist(lat,lng,x.lat,x.lng),hit=x.lat==null||own<=300?shopFor(x,shops):null; // ohne Standort zählt nur die Karte
       if(hit)used[hit.n.toLowerCase()]=1;
-      c.push({x:x,d:hit?hit.d:own,p:x.id===ended?60:0});
+      var d=hit?Math.min(hit.d,own+40):own;
+      var l=pointsOf(x).map(function(q){return dist(lat,lng,q[0],q[1])}).sort(function(a,b){return a-b}),n=Math.min(3,l.length);
+      if(n)d=Math.min(d,l.slice(0,n).reduce(function(a,b){return a+b},0)/n);
+      c.push({x:x,d:d,m:far,p:(x.id===ended?60:0)-8*Math.min(5,l.filter(function(q){return q<=30}).length)});
     });
     (shops||[]).forEach(function(s){
-      if(!used[s.n.toLowerCase()])c.push({n:s.n,d:s.d,p:s.main?0:80});
+      if(!used[s.n.toLowerCase()])c.push({n:s.n,d:s.d,m:NEAR,p:s.main?0:80});
     });
-    return c.filter(function(o){return o.d<=NEAR}).sort(function(a,b){return a.d+a.p-b.d-b.p||(b.x?1:0)-(a.x?1:0)})[0]||null;
+    return c.filter(function(o){return o.d<=o.m}).sort(function(a,b){return a.d+a.p-b.d-b.p||(b.x?1:0)-(a.x?1:0)})[0]||null;
+  }
+  /* Gelernte Punkte eines Ladens: Feld pts als Text «Breite,Länge,Genauigkeit;…», die neusten 30. */
+  function pointsOf(x){
+    return String(x.pts||'').split(';').map(function(t){return t.split(',').map(Number)}).filter(function(q){return q.length>1&&isFinite(q[0])&&isFinite(q[1])});
+  }
+  /* Einen Punkt lernen. Weit weg vom bekannten Ort nur, wenn dort laut Karte ein passender Laden steht, sonst wäre es wohl das Zuhause. */
+  function addPoint(id,c){
+    var x=storeById(id),acc=Math.round(c.accuracy||50);if(!x||acc>120)return;
+    function put(){
+      x=storeById(id);if(!x)return;
+      var l=String(x.pts||'').split(';').filter(Boolean).concat(c.latitude.toFixed(5)+','+c.longitude.toFixed(5)+','+acc).slice(-30);
+      save('stores',Object.assign({},x,{pts:l.join(';')},x.lat==null?{lat:c.latitude,lng:c.longitude}:{}));
+    }
+    var known=pointsOf(x);if(x.lat!=null)known.push([x.lat,x.lng]);
+    if(!known.length||known.some(function(q){return dist(c.latitude,c.longitude,q[0],q[1])<=300})){put();return}
+    findShops(c.latitude,c.longitude,function(shops){var s=shopFor(x,shops);if(s&&s.d<=80)put()});
   }
   function beginAt(x,fresh){
     var old=SS.cur!==x.id&&SS.fresh===SS.cur?storeById(SS.fresh):null;
@@ -1767,19 +1788,18 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(old&&x.lat==null&&old.lat!=null){x=Object.assign({},x,{lat:old.lat,lng:old.lng});save('stores',x)}
     ask=null;locating=0;SS.cur=x.id;SS.last=x.id;SS.act=Date.now();SS.fresh=fresh?x.id:SS.fresh===x.id?x.id:'';SS.host='';saveSS();
     if(old)remove('stores',old.id);
-    if(x.lat==null)placeStore();
     toast('Einkauf bei '+x.name);tellShopping();renderStores();renderShop();
   }
-  /* Der laufende Laden hat noch keinen Standort: den aktuellen speichern, beim Start und sonst beim nächsten Abhaken. */
+  /* Beim Einkaufen laufend lernen, wo der Laden ist: beim Auswählen von Hand sofort, sonst beim Abhaken, höchstens alle vier Minuten.
+     Ein automatisch erkannter Laden zählt erst, wenn dort etwas abgehakt wurde. */
   var placing=0;
-  function placeStore(){
-    var id=activeStore(),x=id&&storeById(id);
-    if(!x||x.lat!=null||Date.now()-placing<30000)return;
+  function learnPlace(now){
+    var id=activeStore(),x=id&&storeById(id),w=SS.wait;
+    if(!x)return;
+    if(w){SS.wait=null;saveSS();if(w.id===id){placing=Date.now();addPoint(id,w.c);return}}
+    if(!now&&(x.lat==null?Date.now()-placing<30000:!SS.geo||Date.now()-placing<240000))return;
     placing=Date.now();
-    getPos(function(c){
-      placing=0;x=storeById(id);
-      if(x&&x.lat==null&&activeStore()===id)save('stores',Object.assign({},x,{lat:c.latitude,lng:c.longitude}));
-    });
+    getPos(function(c){if(activeStore()===id)addPoint(id,c)});
   }
   /* Startet beim nächstgelegenen Laden, gespeichert oder aus der Karte. Erst wenn beides nichts bringt, fragt die App nach. */
   function startShopping(){
@@ -1788,10 +1808,20 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       if(locating!==run)return;
       findShops(c.latitude,c.longitude,function(shops){
         if(locating!==run)return;
-        var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'');
-        if(!b)askStore(c,shops?'Kein Laden in der Nähe erkannt.':'Die Karte antwortet nicht.');else if(b.x)pickStore(b.x,c);else startNamed(b.n,c,true);
+        var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'',c.accuracy);
+        if(!b)askStore(c,whyNot(c,shops));else if(b.x)pickStore(b.x,c,true);else startNamed(b.n,c,true);
       });
     },function(e){if(locating===run)askStore(null,e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.')});
+  }
+  /* Warum kein Laden erkannt wurde, mit dem nächsten gespeicherten Laden */
+  function whyNot(c,shops){
+    var n=null,bd=5000;
+    S.stores.forEach(function(x){
+      var l=pointsOf(x);if(x.lat!=null)l.push([x.lat,x.lng]);
+      l.forEach(function(q){var d=dist(c.latitude,c.longitude,q[0],q[1]);if(d<bd){bd=d;n=x}});
+    });
+    return (shops?'Kein Laden in der Nähe erkannt.':'Die Karte antwortet nicht.')+(n?' '+n.name+' ist '+Math.round(bd)+' m weg':'')+
+      (c.accuracy?(n?', ':' ')+'Standort auf '+Math.round(c.accuracy)+' m genau.':n?'.':'');
   }
   function askStore(c,why){
     locating=0;ask={pos:c,typed:false,why:why||''};$('#st-new').value='';
@@ -1799,7 +1829,19 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     return ask;
   }
   /* Das Widget öffnet #wo, wenn es keinen Laden erkannt hat */
-  function askHash(){if(location.hash==='#wo'){location.replace('#einkauf');switchStore()}}
+  function askHash(){if(location.hash==='#wo'){
+    location.replace('#einkauf');
+    var q=askStore(null,'Das Widget hat keinen Laden erkannt. Die App sucht nochmals …');
+    function mine(){return ask===q&&!q.typed}
+    getPos(function(c){
+      q.pos=c;
+      findShops(c.latitude,c.longitude,function(shops){
+        if(!mine())return;
+        var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'',c.accuracy);
+        if(b&&b.x)pickStore(b.x,c,true);else{q.why=whyNot(c,shops);renderStores()}
+      });
+    },function(e){if(mine()){q.why=e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.';renderStores()}});
+  }}
   function closeAsk(){ask=null;renderStores()}
   /* Den Laden umbenennen, in dem gerade eingekauft wird. */
   function renameStore(){
@@ -1827,15 +1869,19 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     n=n.trim().slice(0,40);
     var x=storeByName(n);
     if(x){pickStore(x,pos);return}
-    beginAt(newStore(n,pos),fresh);
+    x=newStore(n,pos);beginAt(x,fresh);SS.wait=null;saveSS();
+    if(!pos)learnPlace(true);
   }
   function newStore(n,pos){
     var x={id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n.slice(0,40),lat:pos?pos.latitude:null,lng:pos?pos.longitude:null,by:me,ts:Date.now()};
     save('stores',x);return x;
   }
-  function pickStore(x,pos){
+  function pickStore(x,pos,auto){
+    var c=pos&&{latitude:pos.latitude,longitude:pos.longitude,accuracy:pos.accuracy};
     if(pos&&x.lat==null){x=Object.assign({},x,{lat:pos.latitude,lng:pos.longitude});save('stores',x)} // ohne Standort angelegt
     beginAt(x);
+    SS.wait=auto?{id:x.id,c:c}:null;saveSS();
+    if(!auto){if(c){placing=Date.now();addPoint(x.id,c)}else learnPlace(true)}
   }
   /* ---------- Zusammen einkaufen ----------
      trips/{Konto} sagt den anderen, wo jemand einkauft (sid, leer = beendet). ts löst die Nachricht aus.
@@ -1953,8 +1999,8 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* Vergleicht den gespeicherten Standort mit der Karte. */
   var placeSeen={};
   function placeInfo(x){
-    var box=h('div',{class:'st-place'}),tx=h('p',{class:'hint'});
-    box.append(tx,h('div',{class:'chips'},h('button',{type:'button',class:'chip',onclick:function(){openMap(x.id)}},x.lat==null?'Standort auf Karte setzen':'Standort auf Karte ändern')));
+    var box=h('div',{class:'st-place'}),tx=h('p',{class:'hint'}),n=pointsOf(x).length;
+    box.append(tx,n?h('p',{class:'hint'},n===1?'1 Standort beim Einkaufen gelernt.':n+' Standorte beim Einkaufen gelernt.'):'',h('div',{class:'chips'},h('button',{type:'button',class:'chip',onclick:function(){openMap(x.id)}},x.lat==null?'Standort auf Karte setzen':'Standort auf Karte ändern')));
     if(x.lat==null){tx.textContent='Noch kein Standort. Er wird beim nächsten Einkauf dort gespeichert.';return box}
     var k=x.lat+','+x.lng;
     function show(shops){
@@ -2022,7 +2068,9 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     sv.addEventListener('click',function(){
       var m=w.map.getCenter().wrap(),c=storeById(id);closeMap();if(!c)return;
       if(SS.fresh===id){SS.fresh='';saveSS()} // von Hand bestätigt
-      c=Object.assign({},c,{lat:+m.lat.toFixed(6),lng:+m.lng.toFixed(6)});save('stores',c);
+      c=Object.assign({},c,{lat:+m.lat.toFixed(6),lng:+m.lng.toFixed(6),
+        pts:String(c.pts||'').split(';').filter(function(t){var q=t.split(',');return q.length>1&&dist(m.lat,m.lng,+q[0],+q[1])<=300}).join(';')}); // falsch Gelerntes vergessen
+      save('stores',c);
       var old=document.querySelector('.st-ed .st-place');if(old&&stEdit===id)old.replaceWith(placeInfo(c));
       toast('Standort gespeichert');
     });
