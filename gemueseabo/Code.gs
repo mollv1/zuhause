@@ -6,7 +6,7 @@
 var API_KEY = 'AIzaSyDPDxSlSycUm-yE0tQI-KQb7XiEHXReHUE'; // öffentlich, steht auch in firebase-config.js
 var PROJEKT = 'zuhause-e400f';
 var TAGE = 14;     // so alt darf die Mail höchstens sein
-var MINDESTENS = 2; // Mails mit weniger Gemüse zählen nicht als Abo-Mail
+var SHOP = /haenni-noflen\.ch/i; // muss im Absender oder im Text stehen, so zählen auch weitergeleitete Mails
 
 /* Name in der App: Schreibweisen ohne Umlaute, zwei Wörter zusammengeschrieben, «=» davor: nur als ganzes Wort */
 var GEMUESE = {
@@ -71,18 +71,15 @@ function liefertag(text, gesendet) {
 /* Die neuste Mail zur letzten Lieferung. Was erst noch geliefert wird, zählt ab dem Liefertag. */
 function neusteAboMail() {
   var ab = Date.now() - TAGE * 864e5, alle = [];
-  GmailApp.search('newer_than:' + TAGE + 'd', 0, 50).forEach(function (t) {
+  GmailApp.search('Liefertag newer_than:' + TAGE + 'd', 0, 50).forEach(function (t) {
     t.getMessages().forEach(function (m) {
       var at = m.getDate().getTime();
       if (at < ab || /rechnung|mahnung/i.test(m.getSubject())) return; // die Rechnung zählt den ganzen Monat auf
-      var text = m.getPlainBody(), g = gemueseAus(text);
-      if (g.length >= MINDESTENS) alle.push({ id: m.getId(), gesendet: at, tag: liefertag(text, at), items: g });
+      var text = m.getPlainBody();
+      if (!SHOP.test(m.getFrom()) && !SHOP.test(text)) return;
+      var tag = liefertag(text, at), g = gemueseAus(text);
+      if (tag && g.length) alle.push({ id: m.getId(), gesendet: at, at: tag, items: g }); // ohne Liefertag ist es keine Abo-Mail
     });
-  });
-  alle.forEach(function (x) {
-    /* Ohne Liefertag in der Mail gilt der nächste aus einer früheren Mail, sonst sofort */
-    x.at = x.tag || alle.filter(function (y) { return y.tag >= x.gesendet && y.gesendet <= x.gesendet; })
-      .map(function (y) { return y.tag; }).sort(function (a, b) { return a - b; })[0] || x.gesendet;
   });
   return alle.filter(function (x) { return x.at <= Date.now(); })
     .sort(function (a, b) { return b.at - a.at || b.gesendet - a.gesendet; })[0] || null;
