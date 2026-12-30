@@ -419,7 +419,12 @@ public class WidgetTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         assertEquals(java.util.Arrays.asList(WebService.Locations.CHECK + " true"), got);
 
-        org.robolectric.Shadows.shadowOf(c.getSystemService(android.location.LocationManager.class)).setProviderEnabled("gps", true);
+        org.robolectric.shadows.ShadowLocationManager places = org.robolectric.Shadows.shadowOf(c.getSystemService(android.location.LocationManager.class));
+        for (String p : new String[]{"gps", "network", "fused"}) places.setProviderEnabled(p, false);
+        l.handleExtraCommand(c, WebService.Locations.START, exact, to);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("onNewLocationError null", got.remove(1));
+        places.setProviderEnabled("gps", true);
         assertTrue(l.handleExtraCommand(c, WebService.Locations.START, exact, to).getBoolean("success"));
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         l.onLocationChanged(at(46.1, 90));

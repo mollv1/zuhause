@@ -1694,7 +1694,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       if(!best||p.coords.accuracy<=best.accuracy)best=p.coords;
       if(best.accuracy<=30)finish();else if(!settle)settle=setTimeout(finish,4000);
     }
-    function bad(e){if(over||best||!e||e.code!==1)return;stop();if(fail)fail('denied')} // sonst weiter warten
+    function bad(e){
+      if(over||best||!e)return;
+      var m=String(e.message||''),w=e.code===1?'denied':/ausgeschaltet/.test(m)?'off':/Failed to request|NoTwaFound/.test(m)?'old':''; // sonst weiter warten
+      if(w){stop();if(fail)fail(w)}
+    }
     wid=geo.watchPosition(got,bad,{enableHighAccuracy:true,timeout:20000,maximumAge:10000});
     if(over)geo.clearWatch(wid);
   }
@@ -1829,7 +1833,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
         var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'',c.accuracy);
         if(!b)askStore(c,whyNot(c,shops));else if(b.x)pickStore(b.x,c,true);else startNamed(b.n,c,true);
       });
-    },function(e){if(locating===run)askStore(null,e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.')});
+    },function(e){if(locating===run)askStore(null,whyNoPos(e))});
+  }
+  function whyNoPos(e){
+    return e==='denied'?'Der Standort ist nicht erlaubt.':e==='off'?'Der Standort ist am Handy ausgeschaltet.':
+      e==='old'?'Die Android-App gibt den Standort nicht weiter. Bitte die neuste Version installieren.':'Kein Standort gefunden.';
   }
   /* Warum kein Laden erkannt wurde, mit dem nächsten gespeicherten Laden */
   function whyNot(c,shops){
@@ -1862,7 +1870,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
         var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'',c.accuracy);
         if(b&&b.x)pickStore(b.x,c,true);else{q.why=whyNot(c,shops);noteSearch(q.why);renderStores()}
       });
-    },function(e){if(mine()){q.why=e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.';noteSearch(q.why);renderStores()}});
+    },function(e){if(mine()){q.why=whyNoPos(e);noteSearch(q.why);renderStores()}});
   }}
   function closeAsk(){ask=null;renderStores()}
   /* Den Laden umbenennen, in dem gerade eingekauft wird. */
@@ -2085,7 +2093,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     here.addEventListener('click',function(){
       here.disabled=true;here.textContent='Wird gesucht …';
       function end(){here.disabled=false;here.textContent='Mein Standort'}
-      getPos(function(c){end();if(mapW===w)go(c.latitude,c.longitude)},function(e){end();if(mapW===w)say(e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.')});
+      getPos(function(c){end();if(mapW===w)go(c.latitude,c.longitude)},function(e){end();if(mapW===w)say(whyNoPos(e))});
     });
     sv.addEventListener('click',function(){
       var m=w.map.getCenter().wrap(),c=storeById(id);closeMap();if(!c)return;

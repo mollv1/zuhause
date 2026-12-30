@@ -91,8 +91,8 @@ public class WebService extends DelegationService {
             }
             if (n == 0) {
                 Bundle b = new Bundle();
-                b.putString("message", "Location not available.");
-                send(to, "onNewErrorAvailable", b);
+                b.putString("message", "Standort ist ausgeschaltet"); // Text wertet die Web-App aus
+                send(to, "onNewLocationError", b); // so heisst es in Chrome, nicht wie in android-browser-helper
                 return;
             }
             waiting = exact;
