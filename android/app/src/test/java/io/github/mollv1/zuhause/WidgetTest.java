@@ -441,6 +441,20 @@ public class WidgetTest {
         l.handleExtraCommand(c, WebService.Locations.START, exact, to);
         org.robolectric.shadows.ShadowLooper.idleMainLooper(13, java.util.concurrent.TimeUnit.SECONDS);
         assertEquals("onNewLocationError null", got.remove(3));
+        // Gilt die App als Hintergrund, meldet sie das sofort und nimmt den Standort aus dem kurz geöffneten Fenster
+        org.robolectric.shadows.ShadowAppOpsManager ops = org.robolectric.Shadows.shadowOf(c.getSystemService(android.app.AppOpsManager.class));
+        int uid = android.os.Process.myUid(), no = android.app.AppOpsManager.MODE_IGNORED;
+        ops.setMode(android.app.AppOpsManager.OPSTR_FINE_LOCATION, uid, c.getPackageName(), no);
+        ops.setMode(android.app.AppOpsManager.OPSTR_COARSE_LOCATION, uid, c.getPackageName(), no);
+        l.handleExtraCommand(c, WebService.Locations.START, exact, to);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("onNewLocationError null", got.remove(3));
+        HereActivity here = org.robolectric.Robolectric.buildActivity(HereActivity.class).setup().get();
+        places.simulateLocation(at(46.5, 10));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(here.isFinishing());
+        assertTrue(got.toString(), got.contains("onNewLocationAvailable 46.5"));
+        while (got.size() > 3) got.remove(3);
         l.handleExtraCommand(c, WebService.Locations.STOP, new android.os.Bundle(), null);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         l.onLocationChanged(at(46.4, 5));

@@ -3,15 +3,18 @@ package io.github.mollv1.zuhause;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
+import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.os.RemoteException;
 
 import androidx.browser.trusted.TrustedWebActivityCallbackRemote;
@@ -37,6 +40,29 @@ public class WebService extends DelegationService {
         private LocationManager m;
         private TrustedWebActivityCallbackRemote to;
         private boolean found;
+        private static Locations current; // wartet gerade auf einen Standort
+        private static Location kept; // zuletzt in HereActivity gefunden
+
+        /** Von HereActivity, null ohne brauchbaren Standort. */
+        static void keep(Location l) {
+            kept = l;
+            if (l != null && current != null && current.to != null) current.giveKept();
+        }
+
+        private void giveKept() {
+            Location l = new Location(kept);
+            l.setTime(System.currentTimeMillis());
+            found = true;
+            give(l);
+        }
+
+        /** Android gibt den Standort nur einer App, die als sichtbar gilt. */
+        static boolean blocked(Context c) {
+            if (Build.VERSION.SDK_INT < 29) return false;
+            AppOpsManager a = c.getSystemService(AppOpsManager.class);
+            return a.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_FINE_LOCATION, Process.myUid(), c.getPackageName()) != AppOpsManager.MODE_ALLOWED
+                    && a.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_COARSE_LOCATION, Process.myUid(), c.getPackageName()) != AppOpsManager.MODE_ALLOWED;
+        }
 
         @Override
         public Bundle handleExtraCommand(Context c, String command, Bundle args, TrustedWebActivityCallbackRemote callback) {
@@ -77,6 +103,7 @@ public class WebService extends DelegationService {
         private void start(Context c, TrustedWebActivityCallbackRemote callback) {
             stop();
             to = callback;
+            current = this;
             m = c.getSystemService(LocationManager.class);
             int n = 0;
             for (String provider : m.getProviders(true)) {
@@ -92,6 +119,8 @@ public class WebService extends DelegationService {
                 error("Standort ist ausgeschaltet");
                 return;
             }
+            if (kept != null && Place.age(kept) < 30) giveKept();
+            else if (blocked(c)) error("Kein Signal: Hintergrund"); // die Web-App öffnet darauf HereActivity
             timer.postDelayed(() -> {
                 Location l = found ? null : Place.last(m);
                 if (l == null) return;
@@ -126,12 +155,13 @@ public class WebService extends DelegationService {
             ActivityManager.RunningAppProcessInfo i = new ActivityManager.RunningAppProcessInfo();
             ActivityManager.getMyMemoryState(i);
             boolean exact = c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-            return s.append(exact ? "genau" : allowed(c) ? "ungefähr" : "nicht erlaubt").append(", Stufe ").append(i.importance).toString();
+            return s.append(exact ? "genau" : allowed(c) ? "ungefähr" : "nicht erlaubt").append(", Stufe ").append(i.importance).append(blocked(c) ? ", gesperrt" : "").toString();
         }
 
         private void stop() {
             timer.removeCallbacksAndMessages(null);
             if (m != null) m.removeUpdates(this);
+            if (found) HereActivity.close();
             to = null;
             found = false;
         }

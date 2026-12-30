@@ -79,6 +79,23 @@
             android:taskAffinity=""
             android:theme="@style/Start" />
 
+        <!-- Kurz sichtbar, damit Android der App den Standort für die Web-App gibt -->
+        <activity
+            android:name=".HereActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Launch">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="zuhausewidget" android:host="here" />
+            </intent-filter>
+        </activity>
+
         <!-- Fragt für die Web-App nach dem Standort -->
         <activity
             android:name=".AskLocationActivity"

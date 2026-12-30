@@ -45,6 +45,18 @@ public class WidgetOnDeviceTest {
     private AppWidgetHostView widget;
     private AppWidgetHost host;
 
+    /** Android gibt den Standort nur mit sichtbarem Fenster. HereActivity muss dafür genügen. */
+    @Test
+    public void windowUnlocksLocation() throws Exception {
+        ins.getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.ACCESS_COARSE_LOCATION");
+        ins.getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.ACCESS_FINE_LOCATION");
+        Activity a = ins.startActivitySync(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("zuhausewidget://here")).setPackage(c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        SystemClock.sleep(1000);
+        boolean blocked = WebService.Locations.blocked(c);
+        ins.runOnMainSync(a::finish);
+        org.junit.Assert.assertFalse(blocked);
+    }
+
     /** «Einschalten» in der Web-App: Chrome startet diese Abfrage und wartet auf ihre Antwort. */
     @Test
     public void notificationRequestAnswers() throws Exception {

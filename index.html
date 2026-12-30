@@ -1681,11 +1681,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dn/2)*Math.sin(dn/2);
     return 2*R*Math.asin(Math.sqrt(x));
   }
-  function getPos(cb,fail){
+  function getPos(cb,fail,quiet){
     if(!navigator.geolocation){fail&&fail('nogeo');return}
     /* Antwortet genau einmal: sofort bei einem genauen Standort, sonst mit dem besten, der in den vier Sekunden nach dem ersten kommt.
        Meldet sich nichts, hilft nach sieben Sekunden der ungefähre Standort. */
-    var over=false,best=null,settle=0,last='',geo=navigator.geolocation,wid=null,wd=setTimeout(finish,24000),
+    var over=false,best=null,settle=0,last='',here=false,geo=navigator.geolocation,wid=null,wd=setTimeout(finish,24000),
       lo=setTimeout(function(){if(!best)geo.getCurrentPosition(got,bad,{enableHighAccuracy:false,timeout:15000,maximumAge:120000})},7000);
     function stop(){over=true;clearTimeout(wd);clearTimeout(lo);clearTimeout(settle);if(wid!=null)geo.clearWatch(wid)}
     function finish(){if(over)return;stop();if(best){SS.geo=1;cb(best)}else if(fail)fail(last||'timeout')}
@@ -1696,7 +1696,13 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     }
     function bad(e){
       if(over||best||!e)return;
-      var m=String(e.message||''),w=e.code===1?'denied':/ausgeschaltet/.test(m)?'off':/Failed to request|NoTwaFound/.test(m)?'old':/^Kein Signal/.test(m)?m:''; // sonst weiter warten
+      var m=String(e.message||'');
+      if(/Hintergrund/.test(m)){ // Android sperrt den Standort, bis die App kurz selbst ein (durchsichtiges) Fenster öffnet
+        if(quiet){stop();return}
+        if(!here){here=true;location.href='intent://here#Intent;scheme=zuhausewidget;package=io.github.mollv1.zuhause;end'}
+        last='Hintergrund';return;
+      }
+      var w=e.code===1?'denied':/ausgeschaltet/.test(m)?'off':/Failed to request|NoTwaFound/.test(m)?'old':/^Kein Signal/.test(m)?m:''; // sonst weiter warten
       last=m||last;
       if(w){stop();if(fail)fail(w)}
     }
@@ -1822,7 +1828,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(w){SS.wait=null;saveSS();if(w.id===id){placing=Date.now();addPoint(id,w.c);return}}
     if(!now&&(x.lat==null?Date.now()-placing<30000:!SS.geo||Date.now()-placing<240000))return;
     placing=Date.now();
-    getPos(function(c){if(activeStore()===id)addPoint(id,c)});
+    getPos(function(c){if(activeStore()===id)addPoint(id,c)},null,!now);
   }
   /* Startet beim nächstgelegenen Laden, gespeichert oder aus der Karte. Erst wenn beides nichts bringt, fragt die App nach. */
   function startShopping(){
