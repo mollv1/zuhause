@@ -19,10 +19,36 @@ final class Shops {
         Shop(String name, double dist, boolean main) { this.name = name; this.dist = dist; this.main = main; }
     }
 
-    /** Alle Läden der Karte im Umkreis von 200 m. Leer, wenn die Karte nicht antwortet. */
+    /** Läden in der Nähe: zuerst aus dem eigenen Verzeichnis der Web-App, sonst vom Kartendienst. */
     static List<Shop> near(double lat, double lng) {
-        String at = "(around:200," + lat + "," + lng + ")[shop][name];";
-        String q = "[out:json][timeout:8];(node" + at + "way" + at + "relation" + at + ");out geom 80;";
+        List<Shop> l = new ArrayList<>();
+        try {
+            l = tile(new JSONArray(Api.text("https://mollv1.github.io/zuhause/laeden/" + (int) Math.floor(lat * 4) + "_" + (int) Math.floor(lng * 4) + ".json", 5000)), lat, lng);
+            for (Shop s : l) if (s.dist <= 80) return l;
+        } catch (IOException | JSONException e) {
+            // ausserhalb des Verzeichnisses oder ohne Verbindung
+        }
+        l.addAll(ask(lat, lng));
+        return l;
+    }
+
+    /** Kachel aus werkzeug/laeden.py: [[Name, Art, [Breite, Länge, …]], …], Koordinaten mal 100000. */
+    static List<Shop> tile(JSONArray rows, double lat, double lng) throws JSONException {
+        List<Shop> l = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray c = rows.getJSONArray(i).getJSONArray(2), pts = new JSONArray();
+            for (int k = 0; k < c.length(); k += 2) pts.put(new JSONObject().put("lat", c.getInt(k) / 1e5).put("lon", c.getInt(k + 1) / 1e5));
+            double d = pts.length() > 1 ? shape(lat, lng, pts)
+                    : Math.max(0, dist(lat, lng, c.getInt(0) / 1e5, c.getInt(1) / 1e5) - 15); // Punkt mitten im Laden
+            if (d <= 200) l.add(new Shop(rows.getJSONArray(i).getString(0), d, rows.getJSONArray(i).getInt(1) > 0));
+        }
+        return l;
+    }
+
+    /** Kartendienst: alle Läden im Umkreis von 200 m. Leer, wenn er nicht antwortet. */
+    private static List<Shop> ask(double lat, double lng) {
+        String at = "(around:200," + lat + "," + lng + ")";
+        String q = "[out:json][timeout:8];(nwr" + at + "[shop][name];nwr" + at + "[amenity=fuel][name];);out geom 80;";
         for (String host : new String[]{"overpass-api.de", "overpass.private.coffee"}) // Ersatz, wenn die erste Karte nicht antwortet
             try {
                 return parse(new JSONObject(Api.post("https://" + host + "/api/interpreter", "application/x-www-form-urlencoded",
@@ -49,7 +75,7 @@ final class Shops {
                 }
             }
             l.add(new Shop(tags.getString("name"), d, tags.optString("shop")
-                    .matches("supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store")));
+                    .matches("supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store") || "fuel".equals(tags.optString("amenity"))));
         }
         return l;
     }
@@ -81,7 +107,7 @@ final class Shops {
         }
         for (Shop s : shops) {
             double p = s.dist + (s.main ? 0 : 80);
-            if (used.contains(low(s.name)) || s.dist > 80 || p >= sum) continue;
+            if (used.contains(low(s.name)) || s.dist > (s.main ? 60 : 25) || p >= sum) continue;
             best = new JSONObject().put("name", s.name);
             sum = p;
         }

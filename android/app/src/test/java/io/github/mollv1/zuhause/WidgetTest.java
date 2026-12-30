@@ -270,6 +270,11 @@ public class WidgetTest {
         assertEquals("Migros", fresh.getString("name"));
         assertFalse(fresh.has("id"));
         assertEquals(null, Shops.choose(46.9, 7.4, saved, new java.util.ArrayList<>(), "", 10));
+        // Eigenes Verzeichnis: Umriss und Tankstelle, unbekannte Läden nur in der Nähe
+        JSONArray tile = new JSONArray("[['Coop City',1,[4675790,762840,4675790,762900,4675830,762900,4675830,762840,4675790,762840]],['Shell',2,[4676540,762580]],['Fressnapf',0,[4676540,762700]]]");
+        assertEquals("Coop City", Shops.choose(46.7581, 7.6287, new JSONArray(), Shops.tile(tile, 46.7581, 7.6287), "", 10).getString("name"));
+        assertEquals("Shell", Shops.choose(46.7654, 7.6260, new JSONArray(), Shops.tile(tile, 46.7654, 7.6260), "", 10).getString("name"));
+        assertEquals(null, Shops.choose(46.7654, 7.6276, new JSONArray(), Shops.tile(tile, 46.7654, 7.6276), "", 10));
         // Ungenauer Standort 130 m daneben: erst mit passender Genauigkeit
         java.util.List<Shops.Shop> none = new java.util.ArrayList<>();
         assertEquals(null, Shops.choose(46.7580, 7.6302, saved, none, "", 10));

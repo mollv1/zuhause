@@ -1402,6 +1402,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       if(stOpen===x.id)card.append(tripsBox(x,s0));
     });
     card.append(h('p',{class:'hint',style:'margin-bottom:0'},S.stores.length?'Zählt Tage, an denen dort etwas abgehakt wurde. Antippen zeigt die Einkäufe.':'Noch kein Laden gespeichert.'));
+    if(SS.look)card.append(h('p',{class:'hint',style:'margin:6px 0 0'},'Zuletzt nicht erkannt ('+new Date(SS.look.at).toLocaleString('de-CH',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})+'): '+SS.look.t));
     return card;
   }
   /* Einkäufe eines Ladens zum Aufklappen. Falsch zugeordnete Artikel lassen sich in einen anderen Laden verschieben.
@@ -1682,19 +1683,20 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
   function getPos(cb,fail){
     if(!navigator.geolocation){fail&&fail('nogeo');return}
-    /* Antwortet genau einmal, auch wenn das Handy die Frage nach dem Standort nie beantwortet */
-    var ok=cb,no=fail,over=false,wd=setTimeout(function(){end(no,'timeout')},24000);
-    function end(f,v){if(over)return;over=true;clearTimeout(wd);f&&f(v)}
-    cb=function(c){SS.geo=1;end(ok,c)};fail=function(c){end(no,c)};
-    function go(hi,last){
-      navigator.geolocation.getCurrentPosition(function(p){cb(p.coords)},function(e){
-        var c=e&&e.code;
-        if(c===1){fail&&fail('denied');return}
-        if(last){fail&&fail(c===3?'timeout':'fail');return}
-        go(!hi,true);
-      },{enableHighAccuracy:hi,timeout:hi?12000:9000,maximumAge:10000});
+    /* Antwortet genau einmal: sofort bei einem genauen Standort, sonst mit dem besten, der in den vier Sekunden nach dem ersten kommt.
+       Meldet sich nichts, hilft nach sieben Sekunden der ungefähre Standort. */
+    var over=false,best=null,settle=0,geo=navigator.geolocation,wid=null,wd=setTimeout(finish,24000),
+      lo=setTimeout(function(){if(!best)geo.getCurrentPosition(got,bad,{enableHighAccuracy:false,timeout:15000,maximumAge:120000})},7000);
+    function stop(){over=true;clearTimeout(wd);clearTimeout(lo);clearTimeout(settle);if(wid!=null)geo.clearWatch(wid)}
+    function finish(){if(over)return;stop();if(best){SS.geo=1;cb(best)}else if(fail)fail('timeout')}
+    function got(p){
+      if(over)return;
+      if(!best||p.coords.accuracy<=best.accuracy)best=p.coords;
+      if(best.accuracy<=30)finish();else if(!settle)settle=setTimeout(finish,4000);
     }
-    go(true,false); // genau zuerst, sonst sind Läden nebeneinander nicht zu unterscheiden
+    function bad(e){if(over||best||!e||e.code!==1)return;stop();if(fail)fail('denied')} // sonst weiter warten
+    wid=geo.watchPosition(got,bad,{enableHighAccuracy:true,timeout:20000,maximumAge:10000});
+    if(over)geo.clearWatch(wid);
   }
   /* Abstand in Metern zu einem Umriss aus der Karte, 0 wenn man darin steht. */
   function distShape(lat,lng,pts){
@@ -1708,15 +1710,31 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     return inside?0:best;
   }
   var MAIN=/^(supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store)$/;
-  /* Alle Läden der Karte im Umkreis von 200 m: [{n,d,main}]. null, wenn die Karte nicht antwortet. */
+  /* Läden in der Nähe: [{n,d,main}]. Zuerst aus dem eigenen Verzeichnis (laeden/, aus OpenStreetMap, werkzeug/laeden.py), das auch ohne Empfang geht.
+     Steht dort nichts in der Nähe, etwa im Ausland oder bei einem neuen Laden, hilft der Kartendienst. null, wenn beide nicht antworten. */
   function findShops(lat,lng,done){
-    var at='(around:200,'+lat+','+lng+')[shop][name];';
-    var q='[out:json][timeout:8];(node'+at+'way'+at+'relation'+at+');out geom 80;';
+    if(typeof fetch!=='function'){done(null);return}
+    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},5000);
+    fetch('laeden/'+Math.floor(lat*4)+'_'+Math.floor(lng*4)+'.json',{signal:ctl?ctl.signal:undefined}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(l){
+      return l.map(function(e){
+        var c=e[2],pts=[];for(var i=0;i<c.length;i+=2)pts.push({lat:c[i]/1e5,lon:c[i+1]/1e5});
+        return {n:e[0],main:e[1]>0,d:pts.length>1?distShape(lat,lng,pts):Math.max(0,dist(lat,lng,pts[0].lat,pts[0].lon)-15)}; // Punkt mitten im Laden
+      }).filter(function(o){return o.d<=200});
+    }).catch(function(){return null}).then(function(l){
+      clearTimeout(tm);
+      if(l&&l.some(function(o){return o.d<=80})){done(l);return}
+      askMap(lat,lng,function(m){done(m||l?(l||[]).concat(m||[]):null)});
+    });
+  }
+  /* Kartendienst: alle Läden im Umkreis von 200 m. null, wenn er nicht antwortet. */
+  function askMap(lat,lng,done){
+    var at='(around:200,'+lat+','+lng+')';
+    var q='[out:json][timeout:8];(nwr'+at+'[shop][name];nwr'+at+'[amenity=fuel][name];);out geom 80;';
     if(typeof fetch!=='function'){done(null);return}
     var over=false,left=2,ctl=window.AbortController?new AbortController():null;
     function end(l){if(over)return;over=true;clearTimeout(tm);clearTimeout(t2);done(l);if(ctl)ctl.abort()}
     function lost(){if(!--left)end(null);else second()}
-    var asked=false,t2=setTimeout(second,3000),tm=setTimeout(function(){end(null)},9000);
+    var asked=false,t2=setTimeout(second,3000),tm=setTimeout(function(){end(null)},7000);
     function second(){if(asked||over)return;asked=true;ask1('https://overpass.private.coffee/api/interpreter')} // Ersatz, wenn die erste Karte hängt
     function ask1(url){
       fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl?ctl.signal:undefined})
@@ -1727,7 +1745,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
           if(e.lat!=null)d=Math.max(0,dist(lat,lng,e.lat,e.lon)-15); // Punkt mitten im Laden
           else if(e.geometry)d=distShape(lat,lng,e.geometry);
           else (e.members||[]).forEach(function(m){if(m.geometry&&m.role!=='inner')d=Math.min(d,distShape(lat,lng,m.geometry))});
-          return {n:e.tags.name,d:d,main:MAIN.test(e.tags.shop||'')};
+          return {n:e.tags.name,d:d,main:MAIN.test(e.tags.shop||'')||e.tags.amenity==='fuel'};
         }));
       }).catch(lost);
     }
@@ -1760,7 +1778,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       c.push({x:x,d:d,m:far,p:(x.id===ended?60:0)-8*Math.min(5,l.filter(function(q){return q<=30}).length)});
     });
     (shops||[]).forEach(function(s){
-      if(!used[s.n.toLowerCase()])c.push({n:s.n,d:s.d,m:NEAR,p:s.main?0:80});
+      if(!used[s.n.toLowerCase()])c.push({n:s.n,d:s.d,m:s.main?60:25,p:s.main?0:80}); // unbekannte Läden nur, wenn man wirklich dort ist
     });
     return c.filter(function(o){return o.d<=o.m}).sort(function(a,b){return a.d+a.p-b.d-b.p||(b.x?1:0)-(a.x?1:0)})[0]||null;
   }
@@ -1820,10 +1838,14 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       var l=pointsOf(x);if(x.lat!=null)l.push([x.lat,x.lng]);
       l.forEach(function(q){var d=dist(c.latitude,c.longitude,q[0],q[1]);if(d<bd){bd=d;n=x}});
     });
+    var no=S.stores.filter(function(x){return x.lat==null&&!pointsOf(x).length}).map(function(x){return x.name}).slice(0,3);
     return (shops?'Kein Laden in der Nähe erkannt.':'Die Karte antwortet nicht.')+(n?' '+n.name+' ist '+Math.round(bd)+' m weg':'')+
-      (c.accuracy?(n?', ':' ')+'Standort auf '+Math.round(c.accuracy)+' m genau.':n?'.':'');
+      (c.accuracy?(n?', ':' ')+'Standort auf '+Math.round(c.accuracy)+' m genau.':n?'.':'')+(no.length?' Noch ohne Standort: '+no.join(', ')+'.':'');
   }
+  /* Die letzte Suche merken, damit man später noch sieht, warum kein Laden erkannt wurde */
+  function noteSearch(t){SS.look={t:t,at:Date.now()};saveSS()}
   function askStore(c,why){
+    if(why&&why.indexOf('…')<0)noteSearch(why);
     locating=0;ask={pos:c,typed:false,why:why||''};$('#st-new').value='';
     renderStores();
     return ask;
@@ -1838,9 +1860,9 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       findShops(c.latitude,c.longitude,function(shops){
         if(!mine())return;
         var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'',c.accuracy);
-        if(b&&b.x)pickStore(b.x,c,true);else{q.why=whyNot(c,shops);renderStores()}
+        if(b&&b.x)pickStore(b.x,c,true);else{q.why=whyNot(c,shops);noteSearch(q.why);renderStores()}
       });
-    },function(e){if(mine()){q.why=e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.';renderStores()}});
+    },function(e){if(mine()){q.why=e==='denied'?'Der Standort ist nicht erlaubt.':'Kein Standort gefunden.';noteSearch(q.why);renderStores()}});
   }}
   function closeAsk(){ask=null;renderStores()}
   /* Den Laden umbenennen, in dem gerade eingekauft wird. */

@@ -127,6 +127,25 @@ final class Api {
         HttpException(int code) { super("HTTP " + code); this.code = code; }
     }
 
+    /** Öffentliche Datei lesen. */
+    static String text(String url, int timeout) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(timeout);
+            c.setReadTimeout(timeout);
+            int code = c.getResponseCode();
+            if (code != 200) throw new HttpException(code);
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            try (InputStream in = c.getInputStream()) {
+                for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            }
+            return b.toString("UTF-8");
+        } finally {
+            c.disconnect();
+        }
+    }
+
     static String post(String url, String type, String body, String idToken) throws IOException {
         return post(url, type, body, idToken, 15000);
     }
