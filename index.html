@@ -1332,10 +1332,13 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     });
     return n;
   }
+  /* Eigener Name, für beide gespeichert in abo/name */
+  function aboName(){var x=S.abo.filter(function(y){return y.id==='name'})[0];return x&&x.name?String(x.name):'Gemüseabo'}
   function aboRow(l){
     var on=stOpen==='abo',box=h('div',{class:'trips'});
-    var out=[h('div',{class:'st-info'},h('button',{type:'button',class:'st-name','aria-expanded':String(on),onclick:function(){stOpen=on?'':'abo';stTrip={k:'',off:{}};renderStats()}},'Gemüseabo'),
-      h('em',null,l.length+(l.length===1?' Lieferung':' Lieferungen')))];
+    var out=[h('div',{class:'st-info'},h('button',{type:'button',class:'st-name','aria-expanded':String(on),onclick:function(){stOpen=on?'':'abo';stTrip={k:'',off:{}};renderStats()}},aboName()),
+      h('em',null,l.length+(l.length===1?' Lieferung':' Lieferungen')),
+      h('button',{type:'button',class:'st-pen','aria-label':aboName()+' bearbeiten',onclick:function(){if(document.activeElement)document.activeElement.blur();stEdit='abo';renderStats()}},'✎'))];
     if(!on)return out;
     l.slice(0,20).forEach(function(x){
       var k='abo-'+x.id,o=stTrip.k===k;
@@ -1351,9 +1354,9 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     S.shopping.forEach(function(i){if(i.store&&i.doneAt&&i.doneAt>=s0)(days[i.store]=days[i.store]||{})[new Date(i.doneAt).toDateString()]=1});
     var ab=aboTrips(s0);
     function n(x){return x.id==='abo'?ab.length:Object.keys(days[x.id]||{}).length}
-    S.stores.concat(ab.length?[{id:'abo',name:'Gemüseabo'}]:[]).sort(function(p,q){return n(q)-n(p)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
-      if(x.id==='abo'){aboRow(ab).forEach(function(e){card.append(e)});return}
+    S.stores.concat(ab.length?[{id:'abo',name:aboName()}]:[]).sort(function(p,q){return n(q)-n(p)||String(p.name).localeCompare(String(q.name),'de')}).forEach(function(x){
       if(x.id===stEdit){card.append(editorStore(x));return}
+      if(x.id==='abo'){aboRow(ab).forEach(function(e){card.append(e)});return}
       card.append(h('div',{class:'st-info'},h('button',{type:'button',class:'st-name','aria-expanded':String(stOpen===x.id),onclick:function(){stOpen=stOpen===x.id?'':x.id;stTrip={k:'',off:{}};renderStats()}},x.name),h('em',null,n(x)+(n(x)===1?' Einkauf':' Einkäufe')),
         h('button',{type:'button',class:'st-pen','aria-label':x.name+' bearbeiten',onclick:function(){if(document.activeElement)document.activeElement.blur();stEdit=x.id;renderStats()}},'✎')));
       if(stOpen===x.id)card.append(tripsBox(x,s0));
@@ -1442,7 +1445,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   function renderStats(){
     var box=$('#st-body');
     if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
-    if(stEdit&&!storeById(stEdit))stEdit='';
+    if(stEdit&&stEdit!=='abo'&&!storeById(stEdit))stEdit='';
     var se=box.querySelector('.st-ed');if(se&&se.editFor===stEdit&&dirty(se))return; // Getipptes nicht verlieren
     box.replaceChildren();
     var s0=since();
@@ -1894,15 +1897,16 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     function close(){inp.blur();stEdit='';renderStats()} // ohne Fokus, sonst zeichnet renderStats nicht neu
     function ok(){
       var n=inp.value.trim(),c=storeById(x.id);if(!n)return;
+      if(x.id==='abo'){if(n!==x.name)save('abo',{id:'name',name:n});close();return}
       if(SS.fresh===x.id){SS.fresh='';saveSS()} // von Hand bestätigt
       if(c&&n!==c.name)save('stores',Object.assign({},c,{name:n}));
       close();
     }
     inp.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')close()});
-    var del=h('button',{type:'button'},'Löschen');
-    arm(del,'Löschen','Wirklich?',function(){close();remove('stores',x.id)});
+    var del=null; // das Gemüseabo lässt sich nur umbenennen
+    if(x.id!=='abo'){del=h('button',{type:'button'},'Löschen');arm(del,'Löschen','Wirklich?',function(){close();remove('stores',x.id)})}
     setTimeout(function(){inp.focus()},0);
-    var ed=h('div',{class:'st-ed'},inp,placeInfo(x),
+    var ed=h('div',{class:'st-ed'},inp,x.id==='abo'?null:placeInfo(x),
       h('div',{class:'ed'},h('button',{type:'button',class:'pri',onclick:ok},'Speichern'),h('button',{type:'button',onclick:close},'Abbrechen'),del));
     ed.editFor=x.id;
     return ed;
@@ -2121,7 +2125,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     box.append(h('div',{class:'row',style:'justify-content:space-between'},h('p',{class:'hint',style:'margin:0'},'Wie wäre es heute mit'),
       h('button',{class:'ghost',type:'button','aria-label':'Vorschlag schliessen',style:'margin:-8px -8px -8px 0',onclick:function(){tipId=null;renderTip();$('#r-today').focus()}},'✕')),h('b',{id:'r-tip-t',style:'font-size:19px;display:block;margin:2px 0 6px'},r.title));
     if(s.have.length)box.append(h('p',{class:'hint',style:'margin:0'},'Kürzlich gekauft: '+nm(s.have)));
-    if(s.abo.length)box.append(h('p',{class:'hint',style:'margin:0'},'Aus dem Gemüseabo: '+nm(s.abo)));
+    if(s.abo.length)box.append(h('p',{class:'hint',style:'margin:0'},(aboName()==='Gemüseabo'?'Aus dem Gemüseabo':aboName())+': '+nm(s.abo)));
     box.append(h('p',{class:'hint',style:'margin:0 0 10px'},s.miss.length?'Fehlt vielleicht: '+nm(s.miss):'Alles Wichtige ist da oder schon auf der Liste.'));
     if(s.miss.length)box.append(h('button',{class:'pri',type:'button',style:'width:100%;margin-bottom:8px',onclick:function(){
       var n=0;s.miss.forEach(function(i){if(addIng(i.name,i.amount))n++});
@@ -2323,7 +2327,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       /* Die aktuelle Lieferung leer aufbewahren, sonst legt keepAbo sie gleich wieder an */
       var ak=S.abo.filter(function(x){return x.id==='aktuell'})[0];
       S.abo.filter(function(x){return x.id!=='aktuell'&&ak&&x.at===ak.at}).forEach(function(x){save('abo',Object.assign({},x,{items:[]}))});
-      await wipe('abo',function(x){return x.id!=='aktuell'&&!(ak&&x.at===ak.at)});
+      await wipe('abo',function(x){return x.id!=='aktuell'&&x.id!=='name'&&!(ak&&x.at===ak.at)});
       toast('Statistik zurückgesetzt ('+(a+b)+' Einträge)');
     });
     arm($('#rs-all'),'Alles zurücksetzen','Wirklich ALLES löschen? Nochmal tippen',async function(){
