@@ -1837,6 +1837,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* In der Android-App (ab 1.33) holt die App selbst den Standort und öffnet danach #ort=Breite,Länge,Genauigkeit oder #ort=Grund.
      Über Chrome bekommt sie ihn nicht zuverlässig, weil sie dann als Hintergrund gilt. */
   var APK=/[?&]app=android/.test(location.search)?+(location.search.match(/[?&]v=(\d+)/)||[0,1])[1]:0,waitPos=null;
+  try{if(APK)sessionStorage.setItem('zuhause-apk',APK);else APK=+sessionStorage.getItem('zuhause-apk')||0}catch(e){} // Nachrichten öffnen die Seite ohne ?app=android
   function appPos(cb,fail){
     var w=waitPos={cb:cb,fail:fail};
     setTimeout(function(){if(waitPos===w){waitPos=null;fail('timeout')}},25000);
@@ -1848,14 +1849,14 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var p=hs.slice(5).split(',').map(Number),w=waitPos;waitPos=null;
     if(!w){ // Seite wurde inzwischen neu geladen
       if(activeStore())return;
-      startShopping();w=waitPos;waitPos=null;if(!w)return;
+      startShopping(function(cb,fail){w={cb:cb,fail:fail}}); // nicht nochmals suchen
     }
     if(p.length===3&&p.every(isFinite))w.cb({latitude:p[0],longitude:p[1],accuracy:p[2]});
     else w.fail(hs==='#ort=aus'?'off':hs==='#ort=verboten'?'denied':'timeout');
   }
-  /* Hinweis auf eine neue Android-App, höchstens jede halbe Stunde nachgeschaut */
+  /* Hinweis auf eine neue Android-App. Beim Veröffentlichen schreibt notify/update.mjs die Version nach config/app und schickt eine Nachricht. */
   var UPK='zuhause-update';
-  function checkUpdate(){
+  function checkUpdate(v){
     if(!APK)return;
     var u={};try{u=JSON.parse(localStorage.getItem(UPK))||{}}catch(e){}
     function keep(){try{localStorage.setItem(UPK,JSON.stringify(u))}catch(e){}}
@@ -1866,17 +1867,13 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       $('#up-link').hidden=!nu;
     }
     $('#up-later').onclick=function(){u.later=u.v;u.lat=Date.now();keep();show()};
+    if(v&&v!==u.v){u.v=v;keep()}
     show();
-    if(u.v&&u.v>=APK&&Date.now()-u.at<30*60*1000)return;
-    fetch('https://api.github.com/repos/mollv1/zuhause/releases/latest').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(r){
-      var m=/^v1\.(\d+)$/.exec(r.tag_name||'');if(!m)return;
-      u.v=+m[1];u.at=Date.now();keep();show();
-    }).catch(function(){});
   }
   /* Startet beim nächstgelegenen Laden, gespeichert oder aus der Karte. Erst wenn beides nichts bringt, fragt die App nach. */
-  function startShopping(){
+  function startShopping(how){
     var run=locating=Date.now();renderStores();
-    (APK>=33?appPos:getPos)(function(c){
+    (how||(APK>=33?appPos:getPos))(function(c){
       if(locating!==run)return;
       findShops(c.latitude,c.longitude,function(shops){
         if(locating!==run)return;
@@ -2428,7 +2425,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     fixHash();window.addEventListener('hashchange',fixHash);
     askHash();window.addEventListener('hashchange',askHash);
     posHash();window.addEventListener('hashchange',posHash);
-    checkUpdate();document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
+    checkUpdate();
   }
 
   /* ---------- Einstellungen ---------- */
@@ -2646,7 +2643,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');sub('trips');sub('icons');sub('abo');
       ghTok='';ghRender();
       unsubs.push(db.collection('config').onSnapshot(function(snap){
-        ghTok='';snap.docs.forEach(function(d){if(d.id==='github')ghTok=d.data().token||''});ghRender();
+        ghTok='';snap.docs.forEach(function(d){if(d.id==='github')ghTok=d.data().token||'';if(d.id==='app')checkUpdate(+d.data().v||0)});ghRender();
       },function(){ghTok='';ghRender()}));
       processPending();
       announce(pendingName||u.name);renderAcct();render();
@@ -2696,7 +2693,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     $('#pn-btn').addEventListener('click',pnToggle);pnRefresh();
     $('#gh-save').addEventListener('click',ghSave);$('#gh-del').addEventListener('click',ghRemove);
     /* Nur in der Android-App: übergibt die Anmeldung an das Widget, direkt an diese eine App */
-    $('#wd-sec').hidden=!/[?&]app=android/.test(location.search);
+    $('#wd-sec').hidden=!APK;
     $('#wd-btn').addEventListener('click',function(){
       var t=Z()&&acct?Z().token():'';
       if(!t){toast('Bitte zuerst anmelden');return}

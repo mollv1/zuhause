@@ -466,6 +466,7 @@ public class WidgetTest {
         assertEquals(MainActivity.class.getName(), answer.getComponent().getClassName());
         assertEquals(Widget.BASE + "ort=46.250000,7.600000,10", answer.getDataString());
         assertTrue(MainActivity.withVersion(c, answer.getData()).toString().matches(".*/\\?app=android&v=\\d+#ort=46.*"));
+        assertTrue(MainActivity.withVersion(c, android.net.Uri.parse("https://mollv1.github.io/zuhause/#rezept=A%20B|2")).toString().matches("https://mollv1.github.io/zuhause/\\?app=android&v=\\d+#rezept=A%20B\\|2"));
         while (got.size() > 3) got.remove(3); // auch der wartende Dienst hat ihn bekommen
         l.handleExtraCommand(c, WebService.Locations.STOP, new android.os.Bundle(), null);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();

@@ -40,7 +40,9 @@ public class MainActivity extends LauncherActivity {
     static Uri withVersion(Context c, Uri u) {
         try {
             int v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
-            return Uri.parse(u.toString().replace("?app=android#", "?app=android&v=" + v + "#"));
+            // Auch Links ohne ?app=android, etwa aus Nachrichten oder Rezepten
+            boolean ours = u.getQuery() == null || "app=android".equals(u.getQuery());
+            return ours ? u.buildUpon().encodedQuery("app=android&v=" + v).build() : u;
         } catch (PackageManager.NameNotFoundException e) {
             return u;
         }
