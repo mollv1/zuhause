@@ -1,0 +1,21 @@
+name: Android-Release
+# Veröffentlicht die fertig signierte App als Release, damit sie sich direkt herunterladen und installieren lässt.
+on:
+  push:
+    branches: [download]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unterschrift prüfen
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs Zuhause.apk | grep -q d0d96b45caeb46531cb96f1a3e5317b3f2f21deba22b18a34202f5270f45890e
+      - name: Release
+        run: |
+          v="$(cat VERSION)"
+          gh release create "v$v" Zuhause.apk --target main --latest --title "Zuhause $v" --notes "Auf dem Handy «Zuhause.apk» antippen und installieren."
