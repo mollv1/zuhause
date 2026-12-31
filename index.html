@@ -149,9 +149,10 @@ header{background:var(--hdr);color:#fff;padding:calc(12px + env(safe-area-inset-
 #gear{color:#f0d78a;display:grid;place-items:center;width:38px;height:38px;padding:0}
 #gear svg{width:22px;height:22px}
 #gear.on{background:rgba(255,255,255,.16)}
-#up{border:0;border-radius:18px;padding:20px;width:min(340px,calc(100vw - 40px));background:var(--card);color:var(--ink)}
-#up::backdrop{background:rgba(8,13,39,.5)}
-#up h2{margin:0 0 8px;font-size:20px;text-transform:none;letter-spacing:0;color:inherit}#up p{margin:0 0 16px}#up .row button{flex:1}
+#up,#ab{border:0;border-radius:18px;padding:20px;width:min(340px,calc(100vw - 40px));background:var(--card);color:var(--ink)}
+#up::backdrop,#ab::backdrop{background:rgba(8,13,39,.5)}
+#up h2,#ab h2{margin:0 0 8px;font-size:20px;text-transform:none;letter-spacing:0;color:inherit}#up p,#ab p{margin:0 0 16px}#up .row button,#ab .row button{flex:1}
+#ab li{margin:0 0 10px}#ab ul{list-style:none;margin:0 0 16px;padding:0;max-height:50vh;overflow:auto}#ab small{display:block;color:var(--mut)}
 .card{border-radius:var(--r);box-shadow:var(--shadow);padding:14px}
 input[type=text],input[type=search],input[type=date],input[type=time],input[type=password],select,textarea{border-radius:12px;background:var(--bg)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
@@ -365,6 +366,8 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 <main>
 <div id="rem" role="status"></div>
 <div id="dim" hidden></div>
+<dialog id="ab" aria-labelledby="ab-t"><h2 id="ab-t"></h2><ul id="ab-l"></ul><p>Was soll auf die Einkaufsliste?</p>
+  <div class="row"><button type="button" id="ab-all">Ganze Menge</button><button type="button" class="pri" id="ab-diff" autofocus>Nur was fehlt</button></div></dialog>
 <dialog id="up" aria-labelledby="up-t"><h2 id="up-t"></h2><p id="up-q"></p>
   <div class="row"><button type="button" id="up-later">Später</button><button type="button" class="pri" id="up-go" autofocus>Aktualisieren</button></div></dialog>
 
@@ -2264,7 +2267,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
   /* ---------- Was koche ich heute? ----------
      Rezepte, für die kürzlich eingekauft wurde, kommen eher. Der Zufall sorgt für Abwechslung. */
-  var tipId=null,tipSeen=[],RECENT=10*864e5;
+  var tipId=null,tipSeen=[],RECENT=10*864e5,WEEK=7*864e5;
   function sameFood(a,b){
     var x=words(a).map(stem),y=words(b).map(stem);
     if(!x.length||!y.length)return false;
@@ -2282,19 +2285,53 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(!old||(old.ts||0)<(a.ts||0))save('abo',{id:id,at:a.at,ts:a.ts||0,items:a.items});
   }
   function aboFood(){
-    var a=S.abo.filter(function(x){return x.id==='aktuell'&&x.at>Date.now()-RECENT&&Array.isArray(x.items)})[0],o=[];
+    var a=S.abo.filter(function(x){return x.id==='aktuell'&&x.at>Date.now()-WEEK&&Array.isArray(x.items)})[0],o=[];
     (a?a.items:[]).forEach(function(n){
       var a=aboItem(n),v=VEG.filter(function(g){return g[0]===a.n.toLowerCase()})[0];(v||[a.n]).forEach(function(t){o.push({t:t,q:a.q})});
     });
     return o;
   }
+  /* Menge zum Vergleichen: Gramm, Stück (leer) oder die Einheit selbst */
+  function amt(t){
+    var m=/^(?:ca\.?\s*)?(\d+(?:[.,]\d+)?|\d+\/\d+)\s*([a-zäöü]*)\.?$/i.exec(String(t||'').trim());if(!m)return null;
+    var q=m[1].split('/'),v=q[1]?q[0]/q[1]:parseFloat(m[1].replace(',','.')),u=m[2].toLowerCase();
+    if(u==='kg'){v*=1000;u='g'}else if(/^(gr|gramm)$/.test(u))u='g';else if(/^(stk|stück|stücke)$/.test(u))u='';
+    return v>0&&isFinite(v)?{v:v,u:u}:null;
+  }
+  /* Deckt das Abo die Zutat? null: nicht im Abo. q: Menge im Abo, full: reicht, diff: so viel fehlt. Ohne vergleichbare Einheit sind full und diff leer. */
+  function aboFor(name,amount,abo){
+    var a=(abo||aboFood()).filter(function(x){return sameFood(x.t,name)})[0];if(!a)return null;
+    var w=amt(amount),g=w&&a.q.split(' + ').map(amt).filter(function(x){return x&&x.u===w.u})[0],o={q:a.q,full:false,diff:''};
+    if(g){var d=Math.round((w.v-g.v)*100)/100;
+      if(d<=0)o.full=true;else o.diff=w.u==='g'?(d>=1000?String(Math.round(d/10)/100).replace('.',',')+' kg':Math.round(d)+' g'):String(d).replace('.',',')+(w.u?' '+amount.replace(/^.*\d\s*/,''):'')}
+    return o;
+  }
+  /* Zutaten auf die Liste. Braucht das Rezept mehr, als im Abo ist, fragt die App: ganze Menge oder nur was fehlt. */
+  function addFood(l,done){
+    var abo=aboFood(),sh=[];
+    l.forEach(function(i){var a=aboFor(i.name,i.amount,abo);if(a&&a.diff)sh.push({i:i,a:a})});
+    function go(cut){
+      var n=0;l.forEach(function(i){var x=cut&&sh.filter(function(y){return y.i===i})[0];if(addIng(i.name,x?x.a.diff:i.amount))n++});
+      done(n);
+    }
+    if(!sh.length){go(false);return}
+    var d=$('#ab');
+    $('#ab-t').textContent=aboName()==='Gemüseabo'?'Ein Teil ist im Gemüseabo':'Ein Teil ist da: '+aboName();
+    $('#ab-l').replaceChildren.apply($('#ab-l'),sh.map(function(y){return h('li',null,h('b',null,y.i.name+': '+y.a.diff+(y.a.diff==='1'?' fehlt':' fehlen')),h('small',null,'Rezept '+y.i.amount+', im Abo '+y.a.q))}));
+    $('#ab-all').onclick=function(){d.close();go(false)};
+    $('#ab-diff').onclick=function(){d.close();go(true)};
+    d.showModal();
+  }
   function stock(r){
-    var on=[],got=[],abo=aboFood(),o={have:[],abo:[],miss:[]},t0=Date.now()-RECENT;
+    var on=[],got=[],abo=aboFood(),o={have:[],abo:[],miss:[],need:[]},t0=Date.now()-RECENT;
     S.shopping.forEach(function(i){if(!i.done&&!i.archived)on.push(i.text);else if(i.doneAt>t0)got.push(i.text)});
     (r.ing||[]).forEach(function(i){
       if(isSmall(i))return;
       var ab;function hit(t){return sameFood(t,i.name)}
-      if(got.some(hit))o.have.push(i);else if(ab=abo.filter(function(a){return hit(a.t)})[0])o.abo.push({name:i.name+(ab.q?' ('+ab.q+')':'')});else if(!on.some(hit))o.miss.push(i);
+      if(got.some(hit))o.have.push(i);else if(ab=aboFor(i.name,i.amount,abo)){
+        o.abo.push({name:i.name+(ab.q?' ('+ab.q+')':'')});
+        if(ab.diff&&!on.some(hit)){o.need.push(i);o.miss.push({name:i.name+' (noch '+ab.diff+')'})}
+      }else if(!on.some(hit)){o.need.push(i);o.miss.push(i)}
     });
     return o;
   }
@@ -2321,8 +2358,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(s.abo.length)box.append(h('p',{class:'hint',style:'margin:0'},(aboName()==='Gemüseabo'?'Aus dem Gemüseabo':aboName())+': '+nm(s.abo)));
     box.append(h('p',{class:'hint',style:'margin:0 0 10px'},s.miss.length?'Fehlt vielleicht: '+nm(s.miss):'Alles Wichtige ist da oder schon auf der Liste.'));
     if(s.miss.length)box.append(h('button',{class:'pri',type:'button',style:'width:100%;margin-bottom:8px',onclick:function(){
-      var n=0;s.miss.forEach(function(i){if(addIng(i.name,i.amount))n++});
-      toast(n+' Artikel zur Einkaufsliste hinzugefügt');renderTip();
+      addFood(s.need,function(n){toast(n+' Artikel zur Einkaufsliste hinzugefügt');renderTip()});
     }},'Fehlendes auf die Einkaufsliste ('+s.miss.length+')'));
     box.append(h('div',{class:'row',style:'justify-content:space-between'},
       h('button',{type:'button',onclick:function(){showRecipe(r.id)}},'Rezept ansehen'),
@@ -2332,7 +2368,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     var box=$('#r-list');if(!box)return;
     renderTip();
     var open={};box.querySelectorAll('details[open]').forEach(function(d){open[d.dataset.id]=1});
-    var sel={};box.querySelectorAll('details').forEach(function(d){sel[d.dataset.id]=[].map.call(d.querySelectorAll('.chk'),function(c){return c.getAttribute('aria-checked')==='true'})});
+    var sel={};box.querySelectorAll('details').forEach(function(d){sel[d.dataset.id]=[].map.call(d.querySelectorAll('.chk'),function(c){return c.dataset.u?c.getAttribute('aria-checked')==='true':undefined})});
     box.replaceChildren();
     var all=S.recipes.length,q=($('#r-q').value||'').trim(),so=$('#r-sort').value;
     $('#r-tools').hidden=all<2&&!q;
@@ -2342,6 +2378,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     }).sort(function(a,b){return so==='az'?String(a.title).localeCompare(String(b.title),'de'):(b.ts||0)-(a.ts||0)});
     $('#r-empty').textContent=all&&!list.length?'Kein Rezept gefunden.':'Noch keine Rezepte gespeichert.';
     $('#r-empty').hidden=list.length>0;
+    var abo=aboFood();
     list.forEach(function(r){
       var on=sel[r.id]||[],d=h('details',{class:'card rcp','data-id':r.id});
       if(open[r.id])d.open=true;
@@ -2357,13 +2394,14 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       }
       function upd(){var n=ul.querySelectorAll('.chk[aria-checked="true"]').length;btn.textContent='Auswahl zur Einkaufsliste ('+n+')';btn.disabled=!n}
       (r.ing||[]).forEach(function(i,k){
-        var c=h('button',{class:'chk',role:'checkbox','aria-checked':String(on[k]===undefined?!isSmall(i):on[k]),'aria-label':i.name,type:'button'},'✓');
-        c.addEventListener('click',function(){c.setAttribute('aria-checked',String(c.getAttribute('aria-checked')!=='true'));upd()});
-        ul.append(h('li',{class:'it'},c,h('div',{class:'tx'},i.name,i.amount?h('small',null,scaleAmount(i.amount,f)):null)));
+        var am=scaleAmount(i.amount,f),ab=isSmall(i)?null:aboFor(i.name,am,abo);
+        var c=h('button',{class:'chk',role:'checkbox','data-u':on[k]===undefined?'':'1','aria-checked':String(on[k]===undefined?!isSmall(i)&&!(ab&&ab.full):on[k]),'aria-label':i.name,type:'button'},'✓');
+        c.addEventListener('click',function(){c.dataset.u='1';c.setAttribute('aria-checked',String(c.getAttribute('aria-checked')!=='true'));upd()});
+        ul.append(h('li',{class:'it'},c,h('div',{class:'tx'},i.name,am||ab?h('small',null,[am,ab?'im Abo'+(ab.q?' '+ab.q:''):''].filter(Boolean).join(' · ')):null)));
       });
       btn.addEventListener('click',function(){
-        var n=0;(r.ing||[]).forEach(function(i,k){if(ul.querySelectorAll('.chk')[k].getAttribute('aria-checked')==='true'&&addIng(i.name,scaleAmount(i.amount,f)))n++});
-        toast(n?n+' Artikel zur Einkaufsliste hinzugefügt':'Alles steht schon auf der Liste');
+        var l=[];(r.ing||[]).forEach(function(i,k){if(ul.querySelectorAll('.chk')[k].getAttribute('aria-checked')==='true')l.push({name:i.name,amount:scaleAmount(i.amount,f)})});
+        addFood(l,function(n){toast(n?n+' Artikel zur Einkaufsliste hinzugefügt':'Alles steht schon auf der Liste')});
       });
       var edt=h('button',{class:'ghost',type:'button',style:'margin:8px 8px 0 0'},'Bearbeiten');
       edt.addEventListener('click',function(){openForm(r)});
