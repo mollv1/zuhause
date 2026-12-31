@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -22,7 +23,7 @@ final class Rows {
         // Von Hand geordnete Artikel zuerst, Neues ans Ende
         items.sort(Comparator.<JSONObject>comparingDouble(i -> i.optDouble("pos", 1e9)).thenComparingLong(i -> i.optLong("ts")));
         for (JSONObject t : toList(todos))
-            if (!t.optBoolean("archived") && (uid.equals(t.optString("owner")) || t.optBoolean("shared"))) mine.add(t);
+            if (!t.optBoolean("archived") && !later(t, today) && (uid.equals(t.optString("owner")) || t.optBoolean("shared"))) mine.add(t);
         // Überfällig und hoch, überfällig, hoch, mittel, niedrig. Innerhalb davon nach Datum.
         mine.sort(Comparator.<JSONObject>comparingInt(t -> group(t, today))
                 .thenComparing(t -> t.optString("due").isEmpty() ? "9999" : t.optString("due"))
@@ -32,6 +33,17 @@ final class Rows {
         section(out, Widget.SHOP, items, names(lists, "shopping", "einkauf", "Einkauf"), today);
         section(out, Widget.TODOS, mine, names(lists, "todos", "todos", "To-dos"), today);
         return out;
+    }
+
+    /**
+     * Nach dem Abhaken neu angelegte To-dos (ohne «by») erscheinen erst kurz vor dem Termin: wöchentliche 2 Tage,
+     * monatliche 7 Tage vorher, tägliche sofort. Von Hand erfasste sind immer sichtbar. Gleich wie later in der Web-App.
+     */
+    static boolean later(JSONObject t, String today) {
+        String repeat = t.optString("repeat"), due = t.optString("due");
+        int n = "w".equals(repeat) ? 2 : "m".equals(repeat) ? 7 : 0;
+        if (n == 0 || due.isEmpty() || !t.optString("by").isEmpty()) return false;
+        return LocalDate.parse(today).isBefore(LocalDate.parse(due).minusDays(n));
     }
 
     private static int group(JSONObject t, String today) {

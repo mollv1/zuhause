@@ -173,6 +173,23 @@ public class WidgetTest {
         assertEquals("ABC", r.getJSONObject(0).getString("t") + r.getJSONObject(1).getString("t") + r.getJSONObject(2).getString("t"));
     }
 
+    @Test
+    public void repeatedTodosAppearShortlyBeforeTheyAreDue() throws Exception {
+        String me = s("owner", "ich") + "," + n("prio", 2) + ",";
+        JSONArray todos = Api.parse("[" + String.join(",",
+                doc("todos", "1", s("text", "A") + "," + me + s("repeat", "w") + "," + s("due", "2026-12-27")),
+                doc("todos", "2", s("text", "B") + "," + me + s("repeat", "w") + "," + s("due", "2026-12-28")),
+                doc("todos", "3", s("text", "C") + "," + me + s("repeat", "m") + "," + s("due", "2027-01-01")),
+                doc("todos", "4", s("text", "D") + "," + me + s("repeat", "m") + "," + s("due", "2027-01-02")),
+                doc("todos", "5", s("text", "E") + "," + me + s("repeat", "d") + "," + s("due", "2027-01-03")),
+                doc("todos", "6", s("text", "F") + "," + me + s("repeat", "m") + "," + s("due", "2027-01-04") + "," + s("by", "ich")),
+                doc("todos", "7", s("text", "G") + "," + me + s("due", "2027-01-05"))) + "]");
+        JSONArray r = Rows.items(Rows.build(new JSONArray(), todos, new JSONArray(), "ich", "2026-12-25"), Widget.TODOS, "todos");
+        StringBuilder got = new StringBuilder();
+        for (int i = 0; i < r.length(); i++) got.append(r.getJSONObject(i).getString("t"));
+        assertEquals("ACEFG", got.toString());
+    }
+
     /** Wiederkehrendes To-do im Firestore-Format. */
     private static JSONObject todo(boolean done, boolean spawned) throws Exception {
         return new JSONObject("{\"updateTime\":\"T\",\"fields\":{" + String.join(",", s("text", "Abfall"), s("owner", "ich"), b("shared", true),
