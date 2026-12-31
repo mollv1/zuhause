@@ -19,3 +19,19 @@ jobs:
         run: |
           v="$(cat VERSION)"
           gh release create "v$v" Zuhause.apk --target main --latest --title "Zuhause $v" --notes "Auf dem Handy «Zuhause.apk» antippen und installieren."
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: In der App und auf dem Handy melden
+        working-directory: app/notify
+        run: |
+          npm install --omit=dev --no-audit --no-fund
+          VERSION="$(cat ../../VERSION)" node update.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
