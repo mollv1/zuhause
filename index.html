@@ -372,7 +372,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     <button type="button" id="st-ren" aria-label="Laden umbenennen" hidden>✎</button>
   </div>
   <div class="card" id="up" hidden><p style="margin:0 0 8px">Neue Version der Android-App. Nach dem Download auf «Öffnen» tippen.</p>
-    <div class="row"><a class="dl" href="https://github.com/mollv1/zuhause/releases/latest/download/Zuhause.apk" target="_blank" rel="noopener">Herunterladen</a><button type="button" id="up-later">Später</button></div></div>
+    <div class="row"><a class="dl" id="up-dl" href="https://github.com/mollv1/zuhause/releases/latest/download/Zuhause.apk" target="_blank" rel="noopener">Herunterladen</a><button type="button" id="up-later">Später</button></div></div>
   <div id="st-join"></div>
   <div class="card" id="st-panel" hidden>
     <div id="st-ask"><div class="st-top"><b id="st-q">Wo kaufst du ein?</b><button type="button" class="ghost" id="st-no">Abbrechen</button></div><p class="hint" id="st-why" style="margin:0 0 8px" hidden></p><form class="row" id="st-form"><input type="text" id="st-new" enterkeyhint="go" autocomplete="off" maxlength="40" placeholder="Neuer Laden" aria-label="Name des neuen Ladens"></form></div>
@@ -1865,6 +1865,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       $('#up').hidden=!nu||(u.later===u.v&&Date.now()-u.lat<864e5);
       $('#up-info').textContent=(APK>1?'Android-App 1.'+APK+'. ':'')+(nu?'Neue Version 1.'+u.v+' ist da.':u.v?'Das ist die neuste Version.':'');
       $('#up-link').hidden=!nu;
+      if(nu&&u.v>36)['#up-link','#up-dl'].forEach(function(q){$(q).href='https://github.com/mollv1/zuhause/releases/download/v1.'+u.v+'/Zuhause-1.'+u.v+'.apk'}); // Datei mit Version im Namen
     }
     $('#up-later').onclick=function(){u.later=u.v;u.lat=Date.now();keep();show()};
     if(v&&v!==u.v){u.v=v;keep()}
