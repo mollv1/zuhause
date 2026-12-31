@@ -151,7 +151,7 @@ header{background:var(--hdr);color:#fff;padding:calc(12px + env(safe-area-inset-
 #gear.on{background:rgba(255,255,255,.16)}
 #up{border:0;border-radius:18px;padding:20px;width:min(340px,calc(100vw - 40px));background:var(--card);color:var(--ink)}
 #up::backdrop{background:rgba(8,13,39,.5)}
-#up h2{margin:0 0 8px;font-size:20px}#up p{margin:0 0 16px}#up .row button{flex:1}
+#up h2{margin:0 0 8px;font-size:20px;text-transform:none;letter-spacing:0;color:inherit}#up p{margin:0 0 16px}#up .row button{flex:1}
 .card{border-radius:var(--r);box-shadow:var(--shadow);padding:14px}
 input[type=text],input[type=search],input[type=date],input[type=time],input[type=password],select,textarea{border-radius:12px;background:var(--bg)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
@@ -366,7 +366,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
 <div id="rem" role="status"></div>
 <div id="dim" hidden></div>
 <dialog id="up" aria-labelledby="up-t"><h2 id="up-t"></h2><p id="up-q"></p>
-  <div class="row"><button type="button" id="up-later">Später</button><button type="button" class="pri" id="up-go">Ja, aktualisieren</button></div></dialog>
+  <div class="row"><button type="button" id="up-later">Später</button><button type="button" class="pri" id="up-go" autofocus>Aktualisieren</button></div></dialog>
 
 <section id="v-einkauf">
   <div class="pills" id="s-pills"></div>
