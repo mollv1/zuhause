@@ -14,8 +14,21 @@ import com.google.androidbrowserhelper.trusted.QualityEnforcer;
 public class MainActivity extends LauncherActivity {
     @Override
     protected void onCreate(Bundle state) {
+        if (quiet()) HereActivity.still(this);
         super.onCreate(state);
         RefreshJob.afterAppUse(this);
+    }
+
+    /** Nur die Antwort von HereActivity: Die Web-App ist schon offen und soll sich nicht bewegen. */
+    private boolean quiet() {
+        Uri u = getIntent().getData();
+        return u != null && u.getFragment() != null && u.getFragment().startsWith("ort=");
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        if (quiet()) HereActivity.still(this);
     }
 
     /** Sagt der Web-App, welche Version installiert ist, für den Hinweis auf Updates. */

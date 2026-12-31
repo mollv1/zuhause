@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.location.Location;
 import android.location.LocationManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 
@@ -23,6 +24,7 @@ public class HereActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        still(this);
         super.onCreate(state);
         open = this;
         Uri u = getIntent().getData();
@@ -63,8 +65,24 @@ public class HereActivity extends Activity {
 
     private void answer(String s) {
         if (isFinishing() || isDestroyed()) return;
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Widget.BASE + "ort=" + s), this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Widget.BASE + "ort=" + s), this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
         finish();
+    }
+
+    /** Kein Wischen oder Einblenden beim Wechsel. */
+    @SuppressWarnings("deprecation")
+    static void still(Activity a) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            a.overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
+            a.overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
+        } else a.overridePendingTransition(0, 0);
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        still(this);
     }
 
     static void close() {
