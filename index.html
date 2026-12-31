@@ -1837,7 +1837,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   /* In der Android-App (ab 1.33) holt die App selbst den Standort und öffnet danach #ort=Breite,Länge,Genauigkeit oder #ort=Grund.
      Über Chrome bekommt sie ihn nicht zuverlässig, weil sie dann als Hintergrund gilt. */
   var APK=/[?&]app=android/.test(location.search)?+(location.search.match(/[?&]v=(\d+)/)||[0,1])[1]:0,waitPos=null;
-  try{if(APK)sessionStorage.setItem('zuhause-apk',APK);else APK=+sessionStorage.getItem('zuhause-apk')||0}catch(e){} // Nachrichten öffnen die Seite ohne ?app=android
+  try{APK=Math.max(APK,+sessionStorage.getItem('zuhause-apk')||0);if(APK)sessionStorage.setItem('zuhause-apk',APK)}catch(e){} // Nachrichten öffnen die Seite ohne ?app=android
   function appPos(cb,fail){
     var w=waitPos={cb:cb,fail:fail};
     setTimeout(function(){if(waitPos===w){waitPos=null;fail('timeout')}},25000);
@@ -1862,14 +1862,25 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     function keep(){try{localStorage.setItem(UPK,JSON.stringify(u))}catch(e){}}
     function show(){
       var nu=u.v>=33&&u.v>APK;
-      $('#up').hidden=!nu||(u.later===u.v&&Date.now()-u.lat<864e5);
+      $('#up').hidden=!nu||(u.later===u.v&&Date.now()-u.lat<864e5)||(u.got===u.v&&Date.now()-u.gat<36e5); // nach «Herunterladen» eine Stunde weg
       $('#up-info').textContent=(APK>1?'Android-App 1.'+APK+'. ':'')+(nu?'Neue Version 1.'+u.v+' ist da.':u.v?'Das ist die neuste Version.':'');
       $('#up-link').hidden=!nu;
       if(nu&&u.v>36)['#up-link','#up-dl'].forEach(function(q){$(q).href='https://github.com/mollv1/zuhause/releases/download/v1.'+u.v+'/Zuhause-1.'+u.v+'.apk'}); // Datei mit Version im Namen
     }
     $('#up-later').onclick=function(){u.later=u.v;u.lat=Date.now();keep();show()};
+    $('#up-link').onclick=$('#up-dl').onclick=function(){u.got=u.v;u.gat=Date.now();keep();setTimeout(show,500)};
     if(v&&v!==u.v){u.v=v;keep()}
     show();
+  }
+  /* Nach einem Update bleibt die Seite oft mit der alten Versionsnummer offen. Chrome kennt die installierte Version (manifest.webmanifest). */
+  function installed(){
+    if(!APK||document.hidden||!navigator.getInstalledRelatedApps)return;
+    navigator.getInstalledRelatedApps().then(function(l){
+      l.forEach(function(a){
+        var m=a.id==='io.github.mollv1.zuhause'&&/^1\.(\d+)$/.exec(a.version||'');
+        if(m&&+m[1]>APK){APK=+m[1];try{sessionStorage.setItem('zuhause-apk',APK)}catch(e){}checkUpdate()}
+      });
+    }).catch(function(){});
   }
   /* Startet beim nächstgelegenen Laden, gespeichert oder aus der Karte. Erst wenn beides nichts bringt, fragt die App nach. */
   function startShopping(how){
@@ -2426,7 +2437,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     fixHash();window.addEventListener('hashchange',fixHash);
     askHash();window.addEventListener('hashchange',askHash);
     posHash();window.addEventListener('hashchange',posHash);
-    checkUpdate();
+    checkUpdate();installed();document.addEventListener('visibilitychange',installed);
   }
 
   /* ---------- Einstellungen ---------- */

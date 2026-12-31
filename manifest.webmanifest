@@ -6,6 +6,7 @@
   "start_url": "./#einkauf",
   "scope": "./",
   "display": "standalone",
+  "related_applications": [{ "platform": "play", "id": "io.github.mollv1.zuhause" }],
   "orientation": "portrait",
   "background_color": "#18307f",
   "theme_color": "#18307f",
