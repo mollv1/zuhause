@@ -79,8 +79,15 @@ public class UpdateActivity extends Activity {
         return v != null && v.matches("[1-9]\\d{0,5}") ? Integer.parseInt(v) : 0;
     }
 
+    /** Eigener Ordner, nur diesen gibt der FileProvider frei (update_paths.xml). */
+    private File file(String name) {
+        File dir = new File(getCacheDir(), "update");
+        dir.mkdirs();
+        return new File(dir, name);
+    }
+
     private File apk() {
-        return new File(getCacheDir(), "update.apk");
+        return file("Zuhause.apk");
     }
 
     private void show(String t, String button, View.OnClickListener action, String other) {
@@ -97,7 +104,7 @@ public class UpdateActivity extends Activity {
         show("Wird geladen …", null, null, "Abbrechen");
         loading = new Thread(() -> {
             boolean ok = false;
-            File part = new File(getCacheDir(), "update.part");
+            File part = file("part");
             try {
                 if (!isUpdate(apk())) {
                     fetch(part);
