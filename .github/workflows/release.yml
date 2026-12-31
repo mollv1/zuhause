@@ -18,7 +18,9 @@ jobs:
       - name: Release
         run: |
           v="$(cat VERSION)"
-          gh release create "v$v" Zuhause.apk --target main --latest --title "Zuhause $v" --notes "Auf dem Handy «Zuhause.apk» antippen und installieren."
+          cp Zuhause.apk "Zuhause-$v.apk"
+          # Zuhause.apk bleibt für den festen Link in README.md
+          gh release create "v$v" "Zuhause-$v.apk" Zuhause.apk --target main --latest --title "Zuhause $v" --notes "Auf dem Handy «Zuhause-$v.apk» antippen und installieren."
       - uses: actions/checkout@v4
         with:
           ref: main
