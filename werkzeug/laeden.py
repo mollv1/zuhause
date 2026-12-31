@@ -91,6 +91,8 @@ def main(src, out):
                         a, b = [q[0] for q in p], [q[1] for q in p]
                         towns.append((tidy(o.tags['name']), (min(a), min(b), max(a), max(b)), p))
                 continue
+            if kind(o.tags) is None:  # grosse Gebiete gar nicht erst vereinfachen
+                continue
             for ring in o.outer_rings():
                 add(o.tags, thin([(n.lat, n.lon) for n in ring]))
     many = Counter(name.lower() for name, *_ in rows)
