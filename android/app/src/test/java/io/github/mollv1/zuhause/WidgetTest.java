@@ -455,6 +455,17 @@ public class WidgetTest {
         assertTrue(here.isFinishing());
         assertTrue(got.toString(), got.contains("onNewLocationAvailable 46.5"));
         while (got.size() > 3) got.remove(3);
+        // Direkter Weg: Der Standort kommt mit dem Link in die Web-App zurück
+        while (app.getNextStartedActivity() != null) { }
+        android.content.Intent ask = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("zuhausewidget://here?back=1"));
+        here = org.robolectric.Robolectric.buildActivity(HereActivity.class, ask).setup().get();
+        places.simulateLocation(at(46.25, 10));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(here.isFinishing());
+        android.content.Intent answer = app.getNextStartedActivity();
+        assertEquals(MainActivity.class.getName(), answer.getComponent().getClassName());
+        assertEquals(Widget.BASE + "ort=46.250000,7.600000,10", answer.getDataString());
+        assertTrue(MainActivity.withVersion(c, answer.getData()).toString().matches(".*/\\?app=android&v=\\d+#ort=46.*"));
         l.handleExtraCommand(c, WebService.Locations.STOP, new android.os.Bundle(), null);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         l.onLocationChanged(at(46.4, 5));

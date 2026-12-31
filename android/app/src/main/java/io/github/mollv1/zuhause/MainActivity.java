@@ -1,6 +1,8 @@
 package io.github.mollv1.zuhause;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
 
 import androidx.browser.customtabs.CustomTabsCallback;
@@ -14,6 +16,21 @@ public class MainActivity extends LauncherActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         RefreshJob.afterAppUse(this);
+    }
+
+    /** Sagt der Web-App, welche Version installiert ist, für den Hinweis auf Updates. */
+    @Override
+    protected Uri getLaunchingUrl() {
+        return withVersion(this, super.getLaunchingUrl());
+    }
+
+    static Uri withVersion(Context c, Uri u) {
+        try {
+            int v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+            return Uri.parse(u.toString().replace("?app=android#", "?app=android&v=" + v + "#"));
+        } catch (PackageManager.NameNotFoundException e) {
+            return u;
+        }
     }
 
     /** Sobald die App verlassen wird, lädt das Widget neu. */
