@@ -1853,7 +1853,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     if(p.length===3&&p.every(isFinite))w.cb({latitude:p[0],longitude:p[1],accuracy:p[2]});
     else w.fail(hs==='#ort=aus'?'off':hs==='#ort=verboten'?'denied':'timeout');
   }
-  /* Hinweis auf eine neue Android-App, höchstens alle sechs Stunden nachgeschaut */
+  /* Hinweis auf eine neue Android-App, höchstens jede halbe Stunde nachgeschaut */
   var UPK='zuhause-update';
   function checkUpdate(){
     if(!APK)return;
@@ -1867,7 +1867,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     }
     $('#up-later').onclick=function(){u.later=u.v;u.lat=Date.now();keep();show()};
     show();
-    if(u.v&&u.v>=APK&&Date.now()-u.at<6*3600*1000)return;
+    if(u.v&&u.v>=APK&&Date.now()-u.at<30*60*1000)return;
     fetch('https://api.github.com/repos/mollv1/zuhause/releases/latest').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(r){
       var m=/^v1\.(\d+)$/.exec(r.tag_name||'');if(!m)return;
       u.v=+m[1];u.at=Date.now();keep();show();
