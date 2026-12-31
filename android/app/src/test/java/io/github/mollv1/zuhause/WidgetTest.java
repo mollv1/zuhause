@@ -474,6 +474,12 @@ public class WidgetTest {
         assertEquals(3, got.size());
         assertFalse(l.handleExtraCommand(c, "anderes", new android.os.Bundle(), to).getBoolean("success"));
     }
+    @Test
+    public void updateTakesOnlyANumber() {
+        assertEquals(37, UpdateActivity.number(android.net.Uri.parse("zuhausewidget://update?v=37")));
+        assertEquals(0, UpdateActivity.number(android.net.Uri.parse("zuhausewidget://update?v=../x")));
+        assertEquals(0, UpdateActivity.number(null));
+    }
     private static android.location.Location at(double lat, float accuracy) {
         android.location.Location l = new android.location.Location("gps");
         l.setLatitude(lat);

@@ -57,6 +57,21 @@ public class WidgetOnDeviceTest {
         org.junit.Assert.assertFalse(blocked);
     }
 
+    /** Lädt das echte Release 1.36 und geht bis zum Installer. Installieren geht hier nicht: Es hat einen anderen Schlüssel. */
+    @Test
+    public void updateReachesInstaller() throws Exception {
+        Activity a = ins.startActivitySync(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("zuhausewidget://update?v=36")).setPackage(c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        String top = "";
+        for (int i = 0; i < 60 && !top.matches(".*(packageinstaller|settings).*"); i++) {
+            SystemClock.sleep(1000);
+            android.view.accessibility.AccessibilityNodeInfo n = ins.getUiAutomation().getRootInActiveWindow();
+            if (n != null && n.getPackageName() != null) top = n.getPackageName().toString();
+        }
+        ins.getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+        ins.runOnMainSync(a::finish);
+        assertTrue(top, top.matches(".*(packageinstaller|settings).*"));
+    }
+
     /** «Einschalten» in der Web-App: Chrome startet diese Abfrage und wartet auf ihre Antwort. */
     @Test
     public void notificationRequestAnswers() throws Exception {

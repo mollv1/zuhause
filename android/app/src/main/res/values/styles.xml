@@ -9,6 +9,15 @@
         <item name="android:backgroundDimEnabled">true</item>
     </style>
     <style name="Launch" parent="@android:style/Theme.Translucent.NoTitleBar" />
+    <style name="Update" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowBackground">@drawable/dialog</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowMinWidthMinor">85%</item>
+        <item name="android:colorAccent">@color/acc</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
     <!-- Ganz unsichtbar und ohne Bewegung beim Öffnen und Schliessen -->
     <style name="Here" parent="@android:style/Theme.Translucent.NoTitleBar">
         <item name="android:windowAnimationStyle">@style/Still</item>
