@@ -292,6 +292,16 @@ public class WidgetTest {
         assertEquals("Coop City", Shops.choose(46.7581, 7.6287, new JSONArray(), Shops.tile(tile, 46.7581, 7.6287), "", 10).getString("name"));
         assertEquals("Shell", Shops.choose(46.7654, 7.6260, new JSONArray(), Shops.tile(tile, 46.7654, 7.6260), "", 10).getString("name"));
         assertEquals(null, Shops.choose(46.7654, 7.6276, new JSONArray(), Shops.tile(tile, 46.7654, 7.6276), "", 10));
+        // Name mit Ort, ausser er steht schon darin
+        JSONArray towns = new JSONArray("[['Coop',1,[4678300,760800],'Heimberg'],['Coop Spiez',1,[4668954,767564],'Spiez']]");
+        assertEquals("Coop Heimberg", Shops.choose(46.7830, 7.6080, new JSONArray(), Shops.tile(towns, 46.7830, 7.6080), "", 10).getString("name"));
+        assertEquals("Coop Spiez", Shops.choose(46.68954, 7.67564, new JSONArray(), Shops.tile(towns, 46.68954, 7.67564), "", 10).getString("name"));
+        // Gleicher Name, andere Filiale: neuer Laden statt des weit entfernten
+        JSONArray far = new JSONArray("[{'id':'a','name':'Coop Thun','lat':46.9,'lng':7.4},{'id':'b','name':'Volg'}]");
+        assertEquals("Coop Thun 2", Shops.named("Coop Thun", far, 46.7580, 7.6280).getString("name"));
+        assertFalse(Shops.named("Coop Thun", far, 46.7580, 7.6280).has("id"));
+        assertEquals("a", Shops.named("coop thun", far, 46.9001, 7.4).getString("id"));
+        assertEquals("b", Shops.named("Volg", far, 46.7580, 7.6280).getString("id"));
         // Ungenauer Standort 130 m daneben: erst mit passender Genauigkeit
         java.util.List<Shops.Shop> none = new java.util.ArrayList<>();
         assertEquals(null, Shops.choose(46.7580, 7.6302, saved, none, "", 10));

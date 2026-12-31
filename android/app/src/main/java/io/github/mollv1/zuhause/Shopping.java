@@ -34,14 +34,12 @@ final class Shopping {
         long now = System.currentTimeMillis();
         JSONObject x = Shops.choose(lat, lng, stores, shops, ended(s, me, now), acc);
         if (x == null) return null;
-        for (int i = 0; !x.has("id") && i < stores.length(); i++) // gleichnamiger Laden, wie storeByName in der Web-App
-            if (Shops.low(stores.getJSONObject(i).optString("name")).equals(Shops.low(x.getString("name")))) x = stores.getJSONObject(i);
+        if (!x.has("id")) x = Shops.named(x.getString("name"), stores, lat, lng);
 
         JSONArray w = new JSONArray();
         boolean fresh = !x.has("id");
         String name = x.getString("name"), id = fresh ? "l" + UUID.randomUUID().toString().replace("-", "").substring(0, 12) : x.getString("id");
         if (fresh) {
-            name = name.trim().substring(0, Math.min(40, name.trim().length()));
             w.put(set("stores", id, new JSONObject().put("id", Toggle.str(id)).put("name", Toggle.str(name)).put("lat", dbl(lat)).put("lng", dbl(lng))
                     .put("by", Toggle.str(s.uid)).put("ts", Toggle.num(now))));
         } else if (!x.has("lat")) {

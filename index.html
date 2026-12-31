@@ -1738,7 +1738,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     return inside?0:best;
   }
   var MAIN=/^(supermarket|convenience|greengrocer|health_food|organic|bakery|general|department_store)$/;
-  /* Läden in der Nähe: [{n,d,main}]. Zuerst aus dem eigenen Verzeichnis (laeden/, aus OpenStreetMap, werkzeug/laeden.py), das auch ohne Empfang geht.
+  /* Läden in der Nähe: [{n,o,d,main}], o ist der Ort bei Läden mit mehreren Filialen. Zuerst aus dem eigenen Verzeichnis (laeden/, aus OpenStreetMap, werkzeug/laeden.py), das auch ohne Empfang geht.
      Steht dort nichts in der Nähe, etwa im Ausland oder bei einem neuen Laden, hilft der Kartendienst. null, wenn beide nicht antworten. */
   function findShops(lat,lng,done){
     if(typeof fetch!=='function'){done(null);return}
@@ -1746,7 +1746,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     fetch('laeden/'+Math.floor(lat*4)+'_'+Math.floor(lng*4)+'.json',{signal:ctl?ctl.signal:undefined}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(l){
       return l.map(function(e){
         var c=e[2],pts=[];for(var i=0;i<c.length;i+=2)pts.push({lat:c[i]/1e5,lon:c[i+1]/1e5});
-        return {n:e[0],main:e[1]>0,d:pts.length>1?distShape(lat,lng,pts):Math.max(0,dist(lat,lng,pts[0].lat,pts[0].lon)-15)}; // Punkt mitten im Laden
+        return {n:e[0],o:e[3]||'',main:e[1]>0,d:pts.length>1?distShape(lat,lng,pts):Math.max(0,dist(lat,lng,pts[0].lat,pts[0].lon)-15)}; // Punkt mitten im Laden
       }).filter(function(o){return o.d<=200});
     }).catch(function(){return null}).then(function(l){
       clearTimeout(tm);
@@ -1790,6 +1790,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     });
     return hit;
   }
+  /* «Coop» in Heimberg heisst «Coop Heimberg», damit man die Filialen unterscheiden kann. */
+  function fullName(s){
+    var w=words(s.n);
+    return !s.o||words(s.o).every(function(t){return w.indexOf(t)>=0})?s.n:s.n+' '+s.o;
+  }
   /* Wählt den Laden, bei dem man steht: {x: gespeicherter Laden} oder {n: Name aus der Karte} oder null.
      Gespeicherte Läden bekommen den Ort aus der Karte, wenn sie dort zu finden sind («Migros» passt zu «Migros Bälliz»).
      Dazu zählen die gelernten Punkte früherer Einkäufe: Wo schon oft eingekauft wurde, ist es wahrscheinlich wieder dieser Laden.
@@ -1806,7 +1811,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       c.push({x:x,d:d,m:far,p:(x.id===ended?60:0)-8*Math.min(5,l.filter(function(q){return q<=30}).length)});
     });
     (shops||[]).forEach(function(s){
-      if(!used[s.n.toLowerCase()])c.push({n:s.n,d:s.d,m:s.main?60:25,p:s.main?0:80}); // unbekannte Läden nur, wenn man wirklich dort ist
+      if(!used[s.n.toLowerCase()])c.push({n:fullName(s),d:s.d,m:s.main?60:25,p:s.main?0:80}); // unbekannte Läden nur, wenn man wirklich dort ist
     });
     return c.filter(function(o){return o.d<=o.m}).sort(function(a,b){return a.d+a.p-b.d-b.p||(b.x?1:0)-(a.x?1:0)})[0]||null;
   }
@@ -1909,16 +1914,29 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       checkUpdate();
     }).catch(function(){checkUpdate()});
   }
+  /* Wartet, bis die gemeinsamen Daten da sind. Android lädt die Seite beim Zurückgeben des Standorts manchmal neu. Was vorher gespeichert wird,
+     geht verloren, sobald die Daten kommen, und der Einkauf wäre gleich wieder weg. Ohne Verbindung geht es nach zehn Sekunden trotzdem weiter. */
+  var loaded={},waiting=[];
+  function whenLoaded(cb){
+    var w=function(){if(cb){var f=cb;cb=null;f()}};
+    waiting.push(w);nowLoaded();
+    setTimeout(w,10000);
+  }
+  function nowLoaded(coll){
+    if(coll)loaded[coll]=1;
+    if(syncExpected()&&!(db&&loaded.stores&&loaded.shopping&&loaded.trips&&loaded.config))return;
+    waiting.splice(0).forEach(function(f){f()});
+  }
   /* Startet beim nächstgelegenen Laden, gespeichert oder aus der Karte. Erst wenn beides nichts bringt, fragt die App nach. */
   function startShopping(how){
     var run=locating=Date.now();renderStores();
     (how||(APK>=33?appPos:getPos))(function(c){
       if(locating!==run)return;
-      findShops(c.latitude,c.longitude,function(shops){
+      findShops(c.latitude,c.longitude,function(shops){whenLoaded(function(){
         if(locating!==run)return;
         var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'',c.accuracy);
         if(!b)askStore(c,whyNot(c,shops));else if(b.x)pickStore(b.x,c,true);else startNamed(b.n,c,true);
-      });
+      })});
     },function(e){if(locating===run)askStore(null,whyNoPos(e))});
   }
   function whyNoPos(e){
@@ -1952,11 +1970,11 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     function mine(){return ask===q&&!q.typed}
     getPos(function(c){
       q.pos=c;
-      findShops(c.latitude,c.longitude,function(shops){
+      findShops(c.latitude,c.longitude,function(shops){whenLoaded(function(){
         if(!mine())return;
         var b=chooseStore(c.latitude,c.longitude,S.stores,shops,Date.now()-(SS.endAt||0)<SESSION?SS.ended:'',c.accuracy);
         if(b&&b.x)pickStore(b.x,c,true);else{q.why=whyNot(c,shops);noteSearch(q.why);renderStores()}
-      });
+      })});
     },function(e){if(mine()){q.why=whyNoPos(e);noteSearch(q.why);renderStores()}});
   }}
   function closeAsk(){ask=null;renderStores()}
@@ -1984,10 +2002,15 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
   }
   function startNamed(n,pos,fresh){
     n=n.trim().slice(0,40);
-    var x=storeByName(n);
+    var x=storeByName(n),i=2,base=n.slice(0,37);
+    if(fresh)while(x&&farAway(x,pos)){n=base+' '+i++;x=storeByName(n)} // gleicher Name, aber eine andere Filiale
     if(x){pickStore(x,pos);return}
     x=newStore(n,pos);beginAt(x,fresh);SS.wait=null;saveSS();
     if(!pos)learnPlace(true);
+  }
+  function farAway(x,c){
+    var l=pointsOf(x);if(x.lat!=null)l.push([x.lat,x.lng]);
+    return l.length>0&&l.every(function(q){return dist(c.latitude,c.longitude,q[0],q[1])>300});
   }
   function newStore(n,pos){
     var x={id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n.slice(0,40),lat:pos?pos.latitude:null,lng:pos?pos.longitude:null,by:me,ts:Date.now()};
@@ -2694,8 +2717,10 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       if(coll==='abo')keepAbo();
       if(coll==='trips')followWidget();
       if(coll==='trips'||coll==='stores')followTrip();
+      nowLoaded(coll);
     },function(e){
       var denied=e&&e.code==='permission-denied';
+      nowLoaded(coll);
       setSync(denied?'Kein Zugriff':'Nur dieses Gerät');
       if(denied)toast('Kein Zugriff: Deine Konto-ID fehlt noch in den Firebase-Regeln (siehe SETUP.md).',null,7000);
     }));
@@ -2706,7 +2731,7 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
     try{Z.init(cfg)}catch(e){setSync('Nur dieses Gerät');return}
     setSync('Verbinde …');
     Z.onAuth(function(u){
-      unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];gotData=false;clearTimeout(loadT);
+      unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];gotData=false;loaded={};clearTimeout(loadT);
       if(!u){
         acct=null;db=null;me='lokal';
         S.shopping=[];S.todos=[];S.lists=[];S.members=[];S.recipes=[];S.stores=[];S.trips=[];S.icons=[];S.abo=[];mirror();render();renderAcct();ghTok='';ghRender();
@@ -2717,8 +2742,8 @@ body:has(section.on .sheet.open) #toast{z-index:6;bottom:auto;top:calc(16px + en
       sub('shopping');sub('todos');sub('lists');sub('members');sub('recipes');sub('stores');sub('trips');sub('icons');sub('abo');
       ghTok='';ghRender();
       unsubs.push(db.collection('config').onSnapshot(function(snap){
-        ghTok='';snap.docs.forEach(function(d){if(d.id==='github')ghTok=d.data().token||'';if(d.id==='app')checkUpdate(+d.data().v||0)});ghRender();
-      },function(){ghTok='';ghRender()}));
+        ghTok='';snap.docs.forEach(function(d){if(d.id==='github')ghTok=d.data().token||'';if(d.id==='app')checkUpdate(+d.data().v||0)});ghRender();nowLoaded('config');
+      },function(){ghTok='';ghRender();nowLoaded('config')}));
       processPending();
       announce(pendingName||u.name);renderAcct();render();
     });

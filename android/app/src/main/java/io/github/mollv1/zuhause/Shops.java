@@ -15,8 +15,12 @@ import java.util.Set;
 /** Bei welchem Laden steht man? Gleiche Regeln wie findShops, shopFor und chooseStore in der Web-App. */
 final class Shops {
     static final class Shop {
-        final String name; final double dist; final boolean main;
-        Shop(String name, double dist, boolean main) { this.name = name; this.dist = dist; this.main = main; }
+        final String name, place; final double dist; final boolean main;
+        Shop(String name, double dist, boolean main) { this(name, "", dist, main); }
+        Shop(String name, String place, double dist, boolean main) { this.name = name; this.place = place; this.dist = dist; this.main = main; }
+
+        /** «Coop» in Heimberg heisst «Coop Heimberg», damit man die Filialen unterscheiden kann. */
+        String full() { return words(name).containsAll(words(place)) ? name : name + " " + place; }
     }
 
     /** Läden in der Nähe: zuerst aus dem eigenen Verzeichnis der Web-App, sonst vom Kartendienst. */
@@ -32,7 +36,7 @@ final class Shops {
         return l;
     }
 
-    /** Kachel aus werkzeug/laeden.py: [[Name, Art, [Breite, Länge, …]], …], Koordinaten mal 100000. */
+    /** Kachel aus werkzeug/laeden.py: [[Name, Art, [Breite, Länge, …], Ort], …], Koordinaten mal 100000. */
     static List<Shop> tile(JSONArray rows, double lat, double lng) throws JSONException {
         List<Shop> l = new ArrayList<>();
         for (int i = 0; i < rows.length(); i++) {
@@ -40,7 +44,7 @@ final class Shops {
             for (int k = 0; k < c.length(); k += 2) pts.put(new JSONObject().put("lat", c.getInt(k) / 1e5).put("lon", c.getInt(k + 1) / 1e5));
             double d = pts.length() > 1 ? shape(lat, lng, pts)
                     : Math.max(0, dist(lat, lng, c.getInt(0) / 1e5, c.getInt(1) / 1e5) - 15); // Punkt mitten im Laden
-            if (d <= 200) l.add(new Shop(rows.getJSONArray(i).getString(0), d, rows.getJSONArray(i).getInt(1) > 0));
+            if (d <= 200) l.add(new Shop(rows.getJSONArray(i).getString(0), rows.getJSONArray(i).optString(3), d, rows.getJSONArray(i).getInt(1) > 0));
         }
         return l;
     }
@@ -108,10 +112,32 @@ final class Shops {
         for (Shop s : shops) {
             double p = s.dist + (s.main ? 0 : 80);
             if (used.contains(low(s.name)) || s.dist > (s.main ? 60 : 25) || p >= sum) continue;
-            best = new JSONObject().put("name", s.name);
+            best = new JSONObject().put("name", s.full());
             sum = p;
         }
         return best;
+    }
+
+    /** Hat der Laden einen bekannten Ort und ist der weiter als 300 m weg? Wie farAway in der Web-App. */
+    static boolean far(JSONObject x, double lat, double lng) throws JSONException {
+        List<Double> l = points(x.optString("pts"), lat, lng);
+        if (x.has("lat") && x.has("lng")) l.add(dist(lat, lng, x.getDouble("lat"), x.getDouble("lng")));
+        for (double d : l) if (d <= 300) return false;
+        return !l.isEmpty();
+    }
+
+    /** Gleichnamiger gespeicherter Laden oder {name} für einen neuen, wie startNamed in der Web-App. */
+    static JSONObject named(String name, JSONArray stores, double lat, double lng) throws JSONException {
+        name = name.trim().substring(0, Math.min(40, name.trim().length()));
+        String base = name.substring(0, Math.min(37, name.length()));
+        for (int i = 2; ; i++) {
+            JSONObject x = null;
+            for (int k = 0; x == null && k < stores.length(); k++)
+                if (low(stores.getJSONObject(k).optString("name")).equals(low(name))) x = stores.getJSONObject(k);
+            if (x == null) return new JSONObject().put("name", name);
+            if (!far(x, lat, lng)) return x;
+            name = base + " " + i; // gleicher Name, aber eine andere Filiale
+        }
     }
 
     /** Abstände zu den Punkten «Breite,Länge,Genauigkeit;…», der nächste zuerst. */
